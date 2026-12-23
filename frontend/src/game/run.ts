@@ -10,7 +10,12 @@ import {
 /** Outcome of the optional launch quick event. */
 export type LaunchMod = { kind: 'storm' | 'debris'; success: boolean } | null
 
-export interface RunSetup { loadout: Loadout; sector: number; teach: boolean; aiHints: boolean; launch: LaunchMod; seed: number }
+/** normal: hangar run. daily: today's scored Daily Star. practice: Daily Star replay, no rewards. */
+export type RunMode = 'normal' | 'daily' | 'practice'
+export interface RunSetup {
+  loadout: Loadout; sector: number; teach: boolean; aiHints: boolean; launch: LaunchMod; seed: number
+  mode: RunMode; roster: string[]; day?: string
+}
 
 export function runConfig(s: RunSetup): RunConfig {
   const l = s.loadout
@@ -25,6 +30,8 @@ export function runConfig(s: RunSetup): RunConfig {
     slowCharges: Math.max(0, SLOW_CHARGES[l.orbit] - (s.launch?.kind === 'debris' && !bonus ? 1 : 0)),
     slowSeconds: SLOW_SECONDS[l.orbit],
     aiHints: s.aiHints,
+    roster: s.roster,
+    label: s.mode === 'normal' ? undefined : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE',
   }
 }
 

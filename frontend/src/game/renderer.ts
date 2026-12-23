@@ -253,7 +253,7 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
     text(ctx, `${g.combo} in a row`, w / 2 + 4, y, fs * 0.8, '#cbd5e1', 'left')
   }
   if (g.safe) text(ctx, `PRACTICE ${Math.ceil(g.practiceSeconds - g.t)}s`, 12, top + fs * 1.8, fs * 0.85, '#9ca3af', 'left')
-  else text(ctx, `SECTOR ${g.sector.id}`, 12, top + fs * 1.8, fs * 0.75, '#64748b', 'left')
+  else text(ctx, g.label, 12, top + fs * 1.8, fs * 0.75, '#64748b', 'left')
 
   // Planet name pops under the star after a hit
   if (hit?.name && g.t >= hit.at && g.t - hit.at < 1.5) {

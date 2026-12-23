@@ -30,6 +30,10 @@ export interface RunConfig {
   slowCharges: number
   slowSeconds: number
   aiHints: boolean
+  /** KOIs of the planets this run uses (see pickRoster). Omitted = every playable planet. */
+  roster?: string[]
+  /** HUD label instead of "SECTOR n" (e.g. the daily star). */
+  label?: string
 }
 
 const WRONG_TEXT: Record<Exclude<Kind, 'planet'>, [string, string]> = {
@@ -56,6 +60,7 @@ export class Engine {
   planetsSeen = 0
   wrongTaps = 0
   outsmarted = 0
+  /** KOIs of planets hit this run, in order (may repeat). */
   found: string[] = []
   over: 'lost' | 'complete' | null = null
   events: SignalEvent[] = []
@@ -70,6 +75,7 @@ export class Engine {
   readonly runSeconds = RUN_SECONDS
   readonly practiceSeconds: number
   readonly sector: Sector
+  readonly label: string
   // slow motion (real seconds)
   slowCharges: number
   slowLeft = 0
@@ -82,6 +88,8 @@ export class Engine {
   private noiseMul: number
   private aiHints: boolean
   private planets: Curve[]
+  private roster: Curve[]
+  private shareOf = new Map<Curve, number>()
   private deep: Curve[]
   private flat: Curve[]
   private nextStart = 1.9 // first planet reaches the line about 2.4 s after the start
@@ -100,6 +108,7 @@ export class Engine {
     this.teach = cfg.teach
     this.practiceSeconds = cfg.teach ? PRACTICE_SECONDS : 0
     this.sector = cfg.sector
+    this.label = cfg.label ?? `SECTOR ${cfg.sector.id}`
     this.lookAhead = cfg.lookAhead
     this.noiseMul = cfg.noiseMul * cfg.sector.noise
     this.lives = this.maxLives = cfg.lives
@@ -109,6 +118,9 @@ export class Engine {
     this.play = onSound ?? (() => {})
     const of = (type: Curve['type']) => curves.filter((c) => c.type === type && c.playable)
     this.planets = of('planet').sort((a, b) => b.snr - a.snr) // clearest first
+    this.planets.forEach((c, i) => this.shareOf.set(c, (i + 1) / this.planets.length))
+    const roster = cfg.roster && this.planets.filter((c) => cfg.roster!.includes(c.koi))
+    this.roster = roster && roster.length ? roster : this.planets
     this.deep = of('deep')
     this.flat = of('flat')
     this.fill()
@@ -208,7 +220,7 @@ export class Engine {
       if (perfect) this.perfects++
       if (this.combo % HITS_PER_MULTIPLIER === 0 && this.multiplier > 1 && this.combo / HITS_PER_MULTIPLIER < MAX_MULTIPLIER) this.multiplierUpAt = this.t
       const name = planet.curve ? planet.curve.name ?? planet.curve.koi : null
-      if (name) this.found.push(name)
+      if (planet.curve) this.found.push(planet.curve.koi)
       this.lastHit = { at: this.t, perfect, name }
       const pts = (perfect ? 100 : 50) * this.multiplier
       this.score += pts
@@ -303,7 +315,12 @@ export class Engine {
 
   private pickCurve(kind: Kind): Curve | undefined {
     const one = (list: Curve[], share = 1) => list[Math.floor(this.rng() * Math.max(1, Math.ceil(list.length * share)))]
-    if (kind === 'planet') return one(this.planets, 0.35 + 0.65 * this.difficulty) // noisy planets only later
+    if (kind === 'planet') {
+      // Noisy (dimmer) planets only later in the run or in harder sectors; fall back to the clearest roster planet.
+      const limit = 0.35 + 0.65 * this.difficulty
+      const open = this.roster.filter((c) => this.shareOf.get(c)! <= limit + 1e-9)
+      return one(open.length ? open : this.roster.slice(0, 1))
+    }
     if (kind === 'eclipse') return one(this.deep)
     if (kind === 'flat') return one(this.flat)
     return undefined

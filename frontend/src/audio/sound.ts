@@ -103,6 +103,10 @@ export const sfx = {
   },
   /** Coin counter tick. */
   tick: () => tone(1500, 0.03, 'square', 0.018),
+  /** Celebration: rising arpeggio (album milestone, rank-up). */
+  fanfare: () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 'triangle', 0.06, i * 0.09)),
+  /** Card flip. */
+  flip: () => { tone(660, 0.05, 'triangle', 0.05); tone(990, 0.08, 'sine', 0.04, 0.05) },
   /** Purchase sparkle. */
   sparkle: () => [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.14, 'sine', 0.045, i * 0.05)),
   click: () => tone(660, 0.06, 'triangle', 0.05),

@@ -94,3 +94,43 @@ export const RANKS: { name: string; min: number }[] = [
   { name: 'Mission Specialist', min: 60_000 },
   { name: 'Elite Commander', min: 180_000 },
 ]
+
+// ---- planet album ----
+// Categories from real catalog values (KOI table: koi_prad, koi_teq, koi_period). Empty ones are dropped at load.
+export const SIZE_CATEGORIES: { id: string; name: string; minRadius: number }[] = [
+  { id: 'giant', name: 'Hot Jupiter', minRadius: 6 },
+  { id: 'neptune', name: 'Neptune-like', minRadius: 3 },
+  { id: 'super', name: 'Super-Earth / sub-Neptune', minRadius: 1.25 },
+  { id: 'rocky', name: 'Rocky', minRadius: 0 },
+]
+export const TAGS: { id: string; name: string; test: (p: { teq: number; period: number }) => boolean }[] = [
+  { id: 'lava', name: 'Lava World', test: (p) => p.teq >= 1500 },
+  { id: 'usp', name: 'Ultra-short orbit', test: (p) => p.period < 1 },
+]
+// Rarity from how hard the dip is to see: planets are ranked by SNR (clearest first); the engine only
+// uses the clearest share 0.35 + 0.65 x difficulty, so dimmer planets appear later in a run or in harder sectors.
+export type Rarity = 'common' | 'rare' | 'epic'
+export const RARITY_SHARE = { common: 0.36, rare: 0.7 } // rank share up to which a planet is common / rare; rest epic
+export const ROSTER_SIZE = 4 // different planets in one run
+export const FIRST_ROSTER = 4 // run 1: this many common planets
+export const ROSTER_REACH = 0.7 // a planet can be in a run if it unlocks before this much of the difficulty ramp
+export const RARITY_WEIGHT: Record<Rarity, readonly number[]> = { // by sector 1..5: harder sectors favour rarer cards
+  common: [1, 1, 1, 1, 1],
+  rare: [0.45, 0.7, 0.9, 1.1, 1.3],
+  epic: [0.15, 0.35, 0.6, 0.9, 1.2],
+}
+export const UNOWNED_BIAS = 1.15 // planets not yet in the album are this much more likely to be picked
+export const DUPLICATE_COINS: Record<Rarity, number> = { common: 1, rare: 3, epic: 6 } // per known planet hit, once per run
+export const ALBUM_MILESTONES: { share: number; coins: number }[] = [
+  { share: 0.25, coins: 60 }, { share: 0.5, coins: 120 }, { share: 0.75, coins: 250 }, { share: 1, coins: 600 },
+]
+
+// ---- daily star ----
+export const DAILY_SECTOR = 2 // difficulty of the daily run
+export const DAILY_COMPLETE_COINS = 40 // finishing the daily run (all lives not lost)
+export const DAILY_THREE_STAR_COINS = 40 // extra for 3 stars
+export const DAILY_STREAK_COINS = 10 // per day of streak...
+export const DAILY_STREAK_CAP = 7 // ...counting at most this many days
+
+// ---- rank-up rewards (index matches RANKS) ----
+export const RANK_REWARD = [0, 100, 250, 500]

@@ -1,22 +1,16 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
+import { Award, BookOpen, Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditLine } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
-import type { Reward, RunStats } from '../game/run'
+import { CardFront } from '../components/PlanetCard'
+import { Sparkle } from '../components/Sparkle'
+import { BY_KOI, PLANETS } from '../game/album'
+import type { RunReport } from '../game/progress'
 import { rankFor } from '../game/save'
 import { RANKS } from '../game/tuning'
 
-export interface RunReport {
-  stats: RunStats
-  reward: Reward
-  sector: number
-  isBest: boolean
-  careerBefore: number
-  careerAfter: number
-  firstRun: boolean
-}
 
 const STAR_LABELS = ['Survived', 'Accuracy 80%+', 'Combo 10+']
 const STAR_DELAY = 0.45 // seconds between stars
@@ -56,14 +50,22 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
   const before = rankFor(report.careerBefore)
   const rank = rankFor(report.careerAfter)
   const promoted = rank.index > before.index
-  const found = [...new Set(stats.found)]
+  const known = [...new Set(stats.found)].filter((k) => BY_KOI.has(k) && !report.newCards.includes(k))
+  const cardsAt = COUNT_START + 0.4
+  const celebrate = !!(report.milestone || report.rankUp)
+  useEffect(() => {
+    const timers = report.newCards.map((_, i) => setTimeout(() => sfx.flip(), (cardsAt + i * 0.25) * 1000))
+    if (celebrate) timers.push(setTimeout(() => sfx.fanfare(), (cardsAt + report.newCards.length * 0.25 + 0.3) * 1000))
+    return () => timers.forEach(clearTimeout)
+  }, [report, cardsAt, celebrate])
+  const practice = report.mode === 'practice'
   const floor = RANKS[rank.index].min
   const toNext = rank.next ? Math.min(1, (report.careerAfter - floor) / (rank.next.min - floor)) : 1
 
   return (
     <main className="safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
       <div className="text-center">
-        <div className="hud-label">Sector {report.sector}</div>
+        <div className="hud-label">{report.mode === 'normal' ? `Sector ${report.sector}` : report.mode === 'daily' ? `Daily Star · streak ${report.streak}` : 'Daily Star practice · no rewards'}</div>
         <h1 className="font-display text-2xl font-black text-white">{stats.survived ? 'RUN COMPLETE' : 'OUT OF BATTERY'}</h1>
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-1 font-display text-6xl font-black text-white glow-text tabular-nums">
           {stats.score.toLocaleString()}
@@ -83,7 +85,17 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
         </p>
       </div>
 
-      <Panel className="mt-4 p-4">
+      {celebrate && (
+        <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : cardsAt + report.newCards.length * 0.25 + 0.3, type: 'spring' }}
+          className="relative mt-4 rounded-2xl border border-amber-300/50 bg-gradient-to-r from-amber-400/20 to-fuchsia-500/20 p-3 text-center" role="status">
+          <Sparkle burst={1} />
+          {report.rankUp && <div className="flex items-center justify-center gap-2 font-display text-lg font-black text-amber-200"><Award className="h-5 w-5" />PROMOTED: {report.rankUp.toUpperCase()}!</div>}
+          {report.milestone && <div className="flex items-center justify-center gap-2 font-display text-base font-bold text-emerald-200"><BookOpen className="h-5 w-5" />Album {Math.round(report.milestone * 100)}% complete!</div>}
+          <div className="text-xs text-amber-100/80">Bonus coins added below.</div>
+        </motion.div>
+      )}
+
+      {!practice && <Panel className="mt-4 p-4">
         <div className="flex items-center justify-between">
           <span className="hud-label">Coins earned</span>
           <span className="flex items-center gap-1.5 font-display text-xl font-black text-amber-200"><Coins className="h-5 w-5" /><span className="tabular-nums">+{shown}</span></span>
@@ -94,17 +106,32 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
           ))}
         </ul>
         <div className="mt-2 border-t border-white/10 pt-2 text-right text-xs text-slate-400">Total: {coins} coins</div>
-      </Panel>
+      </Panel>}
 
-      {found.length > 0 && (
+      {report.newCards.length > 0 && (
         <Panel className="mt-3 p-4">
-          <div className="hud-label mb-1.5">Planets found this run ({found.length})</div>
+          <div className="hud-label mb-2">New album cards ({report.newCards.length}) · album {report.albumOwned}/{PLANETS.length}</div>
+          <ul className="flex flex-wrap justify-center gap-2">
+            {report.newCards.map((k, i) => (
+              <motion.li key={k} className="aspect-[3/4] w-[31%] max-w-[120px] [perspective:800px]"
+                initial={reduce ? false : { rotateY: 180, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }}
+                transition={{ delay: cardsAt + i * 0.25, duration: 0.5 }}>
+                <CardFront p={BY_KOI.get(k)!} isNew />
+              </motion.li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {known.length > 0 && (
+        <Panel className="mt-3 p-4">
+          <div className="hud-label mb-1.5">Known planets seen again ({known.length})</div>
           <ul className="flex flex-wrap gap-1.5">
-            {found.map((name, i) => (
-              <motion.li key={name} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+            {known.map((k, i) => (
+              <motion.li key={k} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: reduce ? 0 : COUNT_START + 0.3 + i * 0.06 }}
                 className="flex items-center gap-1 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-100">
-                <Orbit className="h-3.5 w-3.5 text-emerald-300" />{name}<span className="text-[10px] font-normal uppercase tracking-wider text-emerald-300/80">found</span>
+                <Orbit className="h-3.5 w-3.5 text-emerald-300" />{BY_KOI.get(k)!.name}<span className="text-[10px] font-normal uppercase tracking-wider text-emerald-300/80">found</span>
               </motion.li>
             ))}
           </ul>
@@ -126,7 +153,7 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button variant="amber" className={`!py-4 ${report.firstRun ? 'next-action' : ''}`} onClick={onUpgrade}><Wrench className="h-5 w-5" /> UPGRADE</Button>
-        <Button className="!py-4" onClick={onAgain}><Rocket className="h-5 w-5" /> LAUNCH AGAIN</Button>
+        <Button className="!py-4" onClick={onAgain}><Rocket className="h-5 w-5" /> {report.mode === 'normal' ? 'LAUNCH AGAIN' : 'PRACTICE'}</Button>
       </div>
 
       <CreditLine className="mt-5" />

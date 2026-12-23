@@ -1,19 +1,24 @@
-import { Antenna, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Rocket, Star, Sun, Telescope, Volume2, VolumeX, XCircle } from 'lucide-react'
+import { Antenna, BookOpen, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Rocket, Star, Sun, Telescope, Volume2, VolumeX, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditsPanel } from '../components/Credits'
+import { DailyCard } from '../components/DailyCard'
+import { PLANETS } from '../game/album'
+import { Album } from './Album'
 import { Button, Panel } from '../components/kit'
 import { ShipPreview } from '../components/ShipPreview'
 import { Sparkle } from '../components/Sparkle'
 import { effectText, evaluate, partStats, price, SLOT_INFO } from '../game/parts'
 import { buy, equip, rankFor, type Save } from '../game/save'
-import { MAX_SECTOR, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
+import { MAX_SECTOR, RANKS, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
 
 const ICON: Record<Slot, typeof Telescope> = { telescope: Telescope, camera: Camera, solar: Sun, antenna: Antenna, rocket: Rocket, orbit: Globe2 }
 
-export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake }: {
-  save: Save; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onToggleSound: () => void; onToggleShake: () => void
+export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSound, onToggleShake }: {
+  save: Save; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onDaily: () => void
+  onSeen: (kois: string[]) => void; onToggleSound: () => void; onToggleShake: () => void
 }) {
+  const [album, setAlbum] = useState(false)
   const hint = !save.hangarHintSeen
   const [slot, setSlot] = useState<Slot>('telescope')
   const [flash, setFlash] = useState<string | null>(null)
@@ -25,6 +30,12 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
   const reason = ev.reason ?? (sectorOk ? null : `Sector ${save.sector} needs the ${SLOT_INFO.rocket.tiers[MAX_SECTOR.findIndex((m) => m >= save.sector)]} equipped.`)
   const rank = rankFor(save.careerScore)
   const info = SLOT_INFO[slot]
+  const floor = RANKS[rank.index].min
+  const rankShare = rank.next ? Math.min(1, (save.careerScore - floor) / (rank.next.min - floor)) : 1
+  const cards = Object.keys(save.album).length
+  const unseen = Object.values(save.album).filter((c) => !c.seen).length
+
+  if (album) return <Album save={save} onClose={(seen) => { setAlbum(false); if (seen.length) onSeen(seen) }} />
 
   const doBuy = (s: Slot) => {
     const next = buy(save, s)
@@ -51,7 +62,13 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
         <div className="min-w-0 flex-1">
           <div className="font-display text-[10px] font-bold tracking-[0.25em] text-cyan-300/80 sm:text-xs">AI COMMANDER</div>
           <div className="truncate font-display text-base font-black tracking-wider text-cyan-200 glow-text sm:text-lg sm:tracking-widest">PLANET HUNTER</div>
-          <div className="truncate text-xs text-slate-400">{rank.name} · {save.careerScore.toLocaleString()} pts</div>
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span className="truncate">{rank.name}</span>
+            <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-800 sm:w-28" role="progressbar" aria-label="Progress to next rank" aria-valuenow={Math.round(rankShare * 100)}>
+              <span className="block h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" style={{ width: `${rankShare * 100}%` }} />
+            </span>
+            <span className="hidden truncate sm:inline">{rank.next ? `${(rank.next.min - save.careerScore).toLocaleString()} pts to ${rank.next.name}` : 'Top rank'}</span>
+          </div>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 font-display text-sm font-bold text-amber-200 tabular-nums" aria-label={`${save.coins} coins`}>
           <Coins className="h-4 w-4" />{save.coins}
@@ -72,6 +89,19 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
               <Coins className="h-4 w-4" /> BUY {SLOT_INFO.telescope.tiers[1]} · {price('telescope', 1)}
             </Button>
           )}
+        </div>
+      )}
+
+      {save.firstRunDone && !hint && (
+        <div className="mb-3 grid grid-cols-[96px_minmax(0,1fr)] gap-2 sm:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[200px_minmax(0,1fr)] [&>*]:min-w-0">
+          <button onClick={() => { sfx.click(); setAlbum(true) }} aria-label={`Planet album, ${cards} of ${PLANETS.length} cards${unseen ? `, ${unseen} new` : ''}`}
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-cyan-300/20 bg-space-800/70 p-2 text-cyan-100 hover:bg-cyan-400/10">
+            {unseen > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-space-900">NEW {unseen}</span>}
+            <BookOpen className="h-6 w-6" />
+            <span className="font-display text-xs font-bold">ALBUM</span>
+            <span className="font-display text-sm font-black tabular-nums text-white">{cards}<span className="text-slate-500">/{PLANETS.length}</span></span>
+          </button>
+          <DailyCard save={save} disabled={ev.reason} onPlay={onDaily} />
         </div>
       )}
 
