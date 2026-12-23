@@ -1,0 +1,139 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { CheckCircle2, FastForward, Loader2, ShieldAlert } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { sfx, unlockAudio } from '../audio/sound'
+import { Panel } from '../components/kit'
+import { Rocket } from '../components/RocketArt'
+import { SpacecraftPreview } from '../components/SpacecraftPreview'
+import { previewDesign, type Loadout } from '../game/parts'
+import { makeRng } from '../game/rng'
+import type { LaunchMod } from '../game/run'
+import { LAUNCH_EVENT_CHANCE, LAUNCH_EVENT_WINDOW, SHIELD_BONUS_COINS } from '../game/tuning'
+
+// Phases of the old seeded launch simulation, shortened. About 6.5 s in total.
+const PHASES = ['Liftoff!', 'Reaching orbit…', 'Opening the telescope…', 'Unfolding solar panels…', 'Calling home…', 'Ready to observe!']
+const COUNT_MS = 600
+const STEP_MS = 800
+
+const EVENTS = {
+  storm: { title: 'Solar storm!', action: 'TAP TO SHIELD', win: 'Shielded! +1 life this run', lose: 'Storm hit: -10% coins this run' },
+  debris: { title: 'Space debris!', action: 'TAP TO DODGE', win: `Dodged! +${SHIELD_BONUS_COINS} coins`, lose: 'Debris hit: -1 slow-mo charge' },
+} as const
+
+export function LaunchSeq({ loadout, seed, allowEvent, onDone }: {
+  loadout: Loadout; seed: number; allowEvent: boolean; onDone: (mod: LaunchMod) => void
+}) {
+  const reduce = useReducedMotion()
+  // Seeded: same run seed = same launch event at the same phase.
+  const plan = useMemo(() => {
+    const rng = makeRng(seed ^ 0x1a2b3c)
+    if (!allowEvent || rng() >= LAUNCH_EVENT_CHANCE) return null
+    return { kind: rng() < 0.5 ? 'storm' as const : 'debris' as const, at: 1 + Math.floor(rng() * 3) }
+  }, [seed, allowEvent])
+  const [count, setCount] = useState(3)
+  const [step, setStep] = useState(-1) // -1 countdown, then phase index
+  const [event, setEvent] = useState<'live' | 'won' | 'lost' | null>(null)
+  const mod = useRef<LaunchMod>(null)
+  const finished = useRef(false)
+
+  const finish = () => {
+    if (finished.current) return
+    finished.current = true
+    onDone(mod.current)
+  }
+
+  useEffect(() => {
+    if (step === -1) {
+      if (count > 0) { sfx.beep(); const t = setTimeout(() => setCount((c) => c - 1), reduce ? 300 : COUNT_MS); return () => clearTimeout(t) }
+      sfx.launch(); setStep(0); return
+    }
+    if (plan && step === plan.at && event === null) { sfx.error(); setEvent('live'); return }
+    if (event === 'live') {
+      const t = setTimeout(() => { mod.current = { kind: plan!.kind, success: false }; sfx.failure(); setEvent('lost') }, LAUNCH_EVENT_WINDOW * 1000)
+      return () => clearTimeout(t)
+    }
+    if (step < PHASES.length - 1) { if (step > 0) sfx.deploy(); const t = setTimeout(() => setStep((s) => s + 1), STEP_MS); return () => clearTimeout(t) }
+    sfx.success()
+    const t = setTimeout(finish, 900)
+    return () => clearTimeout(t)
+  }, [step, count, event]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // One tap: answers the event when it is up, otherwise skips the launch.
+  const onTap = () => {
+    unlockAudio()
+    if (event === 'live') { mod.current = { kind: plan!.kind, success: true }; sfx.select(); setEvent('won'); return }
+    finish()
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); onTap() } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const inSpace = step >= 2
+  const ev = plan ? EVENTS[plan.kind] : null
+  return (
+    <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-3 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+      onPointerDown={(e) => { if (e.isPrimary) onTap() }}>
+      <Panel className="relative h-[min(440px,72svh)] w-full max-w-2xl overflow-hidden select-none">
+        <motion.div className="absolute inset-0" animate={{ background: inSpace ? 'linear-gradient(#03050d,#070b1a)' : 'linear-gradient(#0b1a3a,#1e3a8a 70%,#7c2d12)' }} transition={{ duration: 1.2 }} />
+        <AnimatePresence mode="wait">
+          {!inSpace ? (
+            <motion.div key="rocket" className="absolute inset-x-0 bottom-0 flex flex-col items-center" exit={{ opacity: 0 }}>
+              <motion.div animate={step >= 0 ? { y: -520 } : { y: 0 }} transition={{ duration: 1.8, ease: 'easeIn' }} className="flex origin-bottom scale-75 flex-col items-center sm:scale-100">
+                <Rocket heavy={Math.min(2, loadout.rocket)} />
+                {step >= 0 && (
+                  <motion.div className="-mt-3 h-24 w-10 rounded-full bg-gradient-to-b from-amber-200 via-orange-500 to-transparent blur-[2px]"
+                    animate={{ scaleY: [1, 1.3, 0.9, 1.2], opacity: [0.9, 1, 0.8, 1] }} transition={{ duration: 0.25, repeat: Infinity }} />
+                )}
+              </motion.div>
+              <div className="h-6 w-full bg-slate-800" />
+              {step === -1 && (
+                <motion.div key={count} initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                  className="absolute inset-0 flex items-center justify-center font-display text-8xl font-black text-white glow-text" aria-live="assertive">
+                  {count > 0 ? count : 'GO'}
+                </motion.div>
+              )}
+            </motion.div>
+          ) : (
+            <motion.div key="space" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0">
+              <div className="absolute -bottom-[340px] left-1/2 h-[480px] w-[480px] max-w-none -translate-x-1/2 rounded-full bg-gradient-to-t from-blue-900 via-blue-600 to-cyan-300 opacity-80 shadow-[0_0_80px_rgba(56,189,248,0.6)]" />
+              <motion.div className="absolute inset-x-0 top-10" initial={{ scale: 0.6 }} animate={{ scale: 1, y: [0, -6, 0] }} transition={{ y: { duration: 4, repeat: Infinity }, scale: { duration: 0.8 } }}>
+                <SpacecraftPreview design={previewDesign(loadout)} deployed={step >= 3} />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="absolute inset-x-3 top-3 z-10 flex justify-center" aria-live="polite">
+          <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-sm font-semibold text-cyan-100 backdrop-blur">
+            {step === -1 ? 'Countdown' : step >= PHASES.length - 1 ? <><CheckCircle2 className="h-4 w-4 text-emerald-400" />{PHASES[step]}</> : <><Loader2 className="h-4 w-4 animate-spin" />{PHASES[step]}</>}
+          </span>
+        </div>
+
+        {/* Quick event */}
+        <AnimatePresence>
+          {ev && event && (
+            <motion.div key={event} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }}
+              className="absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 text-center">
+              {event === 'live' ? (
+                <div className="mx-auto max-w-sm rounded-2xl border-2 border-amber-300 bg-amber-500/25 p-4 backdrop-blur next-action">
+                  <div className="flex items-center justify-center gap-2 font-display text-2xl font-black text-amber-100"><ShieldAlert className="h-7 w-7" />{ev.title}</div>
+                  <div className="mt-2 font-display text-lg font-bold text-white">{ev.action}</div>
+                  <motion.div className="mx-auto mt-3 h-1.5 rounded-full bg-amber-300" initial={{ width: '100%' }} animate={{ width: '0%' }} transition={{ duration: LAUNCH_EVENT_WINDOW, ease: 'linear' }} />
+                </div>
+              ) : (
+                <div className={`mx-auto max-w-sm rounded-2xl p-3 font-display text-base font-bold backdrop-blur ${event === 'won' ? 'bg-emerald-500/25 text-emerald-100' : 'bg-rose-500/25 text-rose-100'}`}>
+                  {event === 'won' ? ev.win : ev.lose}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Panel>
+      <p className="flex items-center gap-1.5 text-sm text-slate-400">
+        <FastForward className="h-4 w-4" />{event === 'live' ? 'Tap anywhere!' : 'Tap to skip'}
+      </p>
+    </main>
+  )
+}

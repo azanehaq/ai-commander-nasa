@@ -13,6 +13,9 @@ export interface Curve {
   center: number
   scale: number
   signal: number[]
+  /** Precomputed output of the project's Kepler CNN for this curve (0..1). */
+  aiScore: number
+  name: string | null
 }
 
 export type Kind = 'planet' | 'eclipse' | 'spot' | 'spike' | 'flare' | 'flat'
@@ -30,6 +33,10 @@ export interface SignalEvent extends Body {
   /** A tap this close to the centre of a trap counts as tapping that trap. */
   reach: number
   resolved: 'hit' | 'missed' | 'wrong' | null
+  /** The real Kepler curve behind this event (planets, eclipses, flat noise); simulated effects have none. */
+  curve?: Curve
+  /** AI Scientist hint shown before this event, from the curve's real aiScore. */
+  hint?: { planet: boolean; score: number; judged: boolean }
 }
 
 /** Planets stay above this line, eclipsing binaries cross it. Matches RED_LINE_H in tools/export_curves.py. */
@@ -92,7 +99,7 @@ export function makeEvent(kind: Kind, start: number, rng: Rng, curve?: Curve): S
     case 'spike': body = spike(rng); break
     case 'flare': body = flare(rng); reach = 0.4; break
   }
-  return { kind, center: start + body.half, reach, resolved: null, ...body }
+  return { kind, center: start + body.half, reach, resolved: null, curve, ...body }
 }
 
 /** Simulated measurement noise: fixed for a given seed, so the curve never flickers while scrolling. */

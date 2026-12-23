@@ -1,9 +1,9 @@
 // Grey-box Canvas 2D drawing of the engine state. Plain shapes only.
-import { GOOD, LIVES, LOOK_AHEAD, RUN_SECONDS, SAFE_SECONDS, type Engine } from './engine'
+import { GOOD, type Engine } from './engine'
 import { RED_LINE, type Kind } from './signal'
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
-const TONE = { good: '#4ade80', bad: '#f87171', info: '#fbbf24' } as const
+const TONE = { good: '#4ade80', bad: '#f87171', info: '#fbbf24', ai: '#c4b5fd' } as const
 
 const TEACH: Record<Kind, string> = {
   planet: 'PLANET: tap when it reaches the line',
@@ -18,15 +18,15 @@ type Ctx = CanvasRenderingContext2D
 
 export function draw(ctx: Ctx, w: number, h: number, g: Engine, paused: boolean) {
   const scanX = Math.round(w * 0.24)
-  const ppu = (w - scanX) / LOOK_AHEAD
+  const ppu = (w - scanX) / g.lookAhead
   const fs = Math.max(13, Math.min(20, Math.min(w, h) * 0.034))
   // Reserve text rows above (score, combo, hint) and below (feedback) so they never cover the curve.
-  const above = fs * 6.2, below = fs * 4
+  const above = fs * 6.2, below = fs * 4 + 60 // + room for the slow-motion button
   const room = h - above - below
   const H = Math.min(room / 1.7, ppu * 1.6) // the curve uses 0.6 H above the baseline and 1.1 H below
   const base = Math.round(above + (room - 1.7 * H) / 2 + 0.6 * H)
 
-  ctx.fillStyle = '#0b0f1a'
+  ctx.fillStyle = g.slowing ? '#0b1530' : '#070b1a'
   ctx.fillRect(0, 0, w, h)
 
   // "Too deep" line
@@ -55,7 +55,8 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, paused: boolean)
   disc(ctx, scanX, base + g.valueAt(g.pos) * H, 6, '#ffffff')
 
   // Markers on judged events; in the first run, a hint on the next upcoming one
-  let hinted = !(g.teach && g.t < SAFE_SECONDS + 2)
+  let hinted = !(g.teach && g.t < g.practiceSeconds + 2)
+  const teaching = !hinted
   for (const e of g.events) {
     const x = scanX + (e.center - g.pos) * ppu
     if (e.resolved) {
@@ -74,14 +75,32 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, paused: boolean)
 
   // HUD
   ctx.fillStyle = '#1f2937'; ctx.fillRect(0, 0, w, 4)
-  ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 0, (w * g.t) / RUN_SECONDS, 4)
+  ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 0, (w * g.t) / g.runSeconds, 4)
   const top = fs * 2
-  for (let i = 0; i < LIVES; i++) disc(ctx, 20 + i * 24, top, 8, i < g.lives ? '#f87171' : '#374151')
+  for (let i = 0; i < g.maxLives; i++) disc(ctx, 20 + i * 22, top, 7, i < g.lives ? '#f87171' : '#374151')
   text(ctx, String(g.score), w / 2, top, fs * 1.9, '#ffffff', 'center')
   if (g.combo > 0) {
     text(ctx, `x${g.multiplier}  (${g.combo} in a row)`, w / 2, top + fs * 1.8, fs, g.multiplier > 1 ? TONE.good : '#9ca3af', 'center')
   }
-  if (g.safe) text(ctx, `PRACTICE ${Math.ceil(SAFE_SECONDS - g.t)}s`, 12, top + fs * 1.8, fs * 0.85, '#9ca3af', 'left')
+  if (g.safe) text(ctx, `PRACTICE ${Math.ceil(g.practiceSeconds - g.t)}s`, 12, top + fs * 1.8, fs * 0.85, '#9ca3af', 'left')
+  else text(ctx, `SECTOR ${g.sector.id}`, 12, top + fs * 1.8, fs * 0.75, '#64748b', 'left')
+
+  // AI Scientist: one-line bubble above the next hinted dip (real CNN score of that Kepler curve)
+  const hint = teaching ? null : g.activeHint
+  if (hint?.hint) {
+    const x = scanX + (hint.center - g.pos) * ppu
+    const say = hint.hint.planet ? 'Looks like a planet!' : 'Probably nothing'
+    const msg = `AI: ${say} (${Math.round(hint.hint.score * 100)}%)`
+    const size = fs * 0.85
+    ctx.font = `700 ${size}px ${FONT}`
+    const half = ctx.measureText(msg).width / 2 + 10
+    const cx = Math.max(half + 6, Math.min(w - half - 6, x))
+    const y = base - H * 0.6 - fs
+    ctx.fillStyle = 'rgba(76,29,149,0.85)'
+    ctx.beginPath(); ctx.roundRect(cx - half, y - size, half * 2, size * 2, size * 0.6); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(x - 6, y + size); ctx.lineTo(x + 6, y + size); ctx.lineTo(x, y + size + 8); ctx.fill()
+    text(ctx, msg, cx, y, size, '#ede9fe', 'center')
+  }
 
   // Feedback text
   const p = g.popup
