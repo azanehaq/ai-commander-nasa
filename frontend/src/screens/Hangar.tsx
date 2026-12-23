@@ -10,8 +10,8 @@ import { MAX_SECTOR, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
 
 const ICON: Record<Slot, typeof Telescope> = { telescope: Telescope, camera: Camera, solar: Sun, antenna: Antenna, rocket: Rocket, orbit: Globe2 }
 
-export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
-  save: Save; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onToggleSound: () => void
+export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake }: {
+  save: Save; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onToggleSound: () => void; onToggleShake: () => void
 }) {
   const hint = !save.hangarHintSeen
   const [slot, setSlot] = useState<Slot>('telescope')
@@ -52,7 +52,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
         <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 font-display text-sm font-bold text-amber-200 tabular-nums" aria-label={`${save.coins} coins`}>
           <Coins className="h-4 w-4" />{save.coins}
         </span>
-        <button aria-label="Credits" title="Credits" onClick={() => { sfx.click(); setCredits(true) }}
+        <button aria-label="Settings and credits" title="Settings and credits" onClick={() => { sfx.click(); setCredits(true) }}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10"><Info className="h-5 w-5" /></button>
         <button aria-label={save.settings.sound ? 'Mute sound' : 'Enable sound'} onClick={onToggleSound}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10">
@@ -167,7 +167,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
           {launchButton}
         </div>
       </div>
-      <CreditsPanel open={credits} onClose={() => setCredits(false)} />
+      <CreditsPanel open={credits} onClose={() => setCredits(false)} shake={save.settings.shake} onToggleShake={onToggleShake} />
     </main>
   )
 }

@@ -1,7 +1,7 @@
 // TRANSIT game rules. No React, no DOM, no network: call update(dt) every frame and tap() on input.
 // A run is configured by the sector and the equipped parts (see runConfig in run.ts).
 import { makeRng, type Rng } from './rng'
-import { makeEvent, makeNoise, type Curve, type Kind, type SignalEvent } from './signal'
+import { DURATION_U, makeEvent, makeNoise, type Curve, type Kind, type SignalEvent } from './signal'
 import {
   AI_HINT_CHANCE, AI_OUTSMART_POINTS, AI_THRESHOLD, PRACTICE_SECONDS, RAMP_START, RUN_SECONDS, SLOW_COOLDOWN,
   SLOW_FACTOR, type Sector,
@@ -13,7 +13,10 @@ const NEAR = 0.38 // outside GOOD but this close = "too early / too late": break
 const HITS_PER_MULTIPLIER = 4
 const MAX_MULTIPLIER = 5
 
-export type Sound = 'perfect' | 'good' | 'miss' | 'wrong' | 'over' | 'complete' | 'slow' | 'bonus'
+export type Sound = 'perfect' | 'good' | 'miss' | 'wrong' | 'over' | 'complete' | 'slow' | 'bonus' | 'whoosh'
+/** Extra detail for a sound: the combo count for hits, the trap kind (or 'none') for wrong taps. */
+export type SoundDetail = number | Kind | 'none' | undefined
+export interface Hit { at: number; perfect: boolean; name: string | null }
 export interface Popup { text: string; sub?: string; tone: 'good' | 'bad' | 'info' | 'ai'; at: number }
 
 export interface RunConfig {
@@ -59,6 +62,9 @@ export class Engine {
   popup: Popup | null = null
   lastTapAt = -9
   lastWrongAt = -9
+  lastHit: Hit | null = null
+  multiplierUpAt = -9
+  readonly seed: number
   readonly teach: boolean
   readonly lookAhead: number
   readonly runSeconds = RUN_SECONDS
@@ -84,9 +90,10 @@ export class Engine {
   private planetsInRow = 0
   private deafUntilU = -1
   private deafUntilT = -1
-  private play: (s: Sound) => void
+  private play: (s: Sound, d?: SoundDetail) => void
 
-  constructor(curves: Curve[], cfg: RunConfig, onSound?: (s: Sound) => void) {
+  constructor(curves: Curve[], cfg: RunConfig, onSound?: (s: Sound, d?: SoundDetail) => void) {
+    this.seed = cfg.seed
     this.rng = makeRng(cfg.seed)
     this.hintRng = makeRng(cfg.seed ^ 0x9e3779b9) // separate stream: hints never change the curve
     this.noise = makeNoise(cfg.seed)
@@ -148,6 +155,7 @@ export class Engine {
     this.t += gdt
     this.pos += gdt * this.speed
     for (const e of this.events) {
+      if (e.kind === 'planet' && !e.crossed && this.pos > e.center - DURATION_U / 2) { e.crossed = true; this.play('whoosh') }
       if (e.kind === 'planet' && !e.resolved && this.pos > e.center + (GOOD + 0.05) * this.speed) {
         e.resolved = 'missed'
         this.planetsSeen++
@@ -198,11 +206,14 @@ export class Engine {
       this.combo++
       this.bestCombo = Math.max(this.bestCombo, this.combo)
       if (perfect) this.perfects++
-      if (planet.curve) this.found.push(planet.curve.name ?? planet.curve.koi)
+      if (this.combo % HITS_PER_MULTIPLIER === 0 && this.multiplier > 1 && this.combo / HITS_PER_MULTIPLIER < MAX_MULTIPLIER) this.multiplierUpAt = this.t
+      const name = planet.curve ? planet.curve.name ?? planet.curve.koi : null
+      if (name) this.found.push(name)
+      this.lastHit = { at: this.t, perfect, name }
       const pts = (perfect ? 100 : 50) * this.multiplier
       this.score += pts
       this.say(perfect ? 'PERFECT' : 'GOOD', 'good', `+${pts}`)
-      this.play(perfect ? 'perfect' : 'good')
+      this.play(perfect ? 'perfect' : 'good', this.combo)
       this.deafUntilU = planet.center + GOOD * this.speed
       if (planet.hint && !planet.hint.judged) {
         planet.hint.judged = true
@@ -216,7 +227,7 @@ export class Engine {
       trap.resolved = 'wrong'
       if (trap.hint) trap.hint.judged = true
       const [text, sub] = WRONG_TEXT[trap.kind as Exclude<Kind, 'planet'>]
-      this.wrong(text, sub)
+      this.wrong(text, sub, trap.kind)
       this.deafUntilU = Math.max(this.deafUntilU, trap.center)
       return
     }
@@ -231,7 +242,7 @@ export class Engine {
       this.deafUntilU = planet.center + GOOD * this.speed // a corrective second tap must not cost a life
       return
     }
-    this.wrong('NOTHING THERE', 'wait for a dip')
+    this.wrong('NOTHING THERE', 'wait for a dip', 'none')
   }
 
   private outsmart() {
@@ -241,19 +252,19 @@ export class Engine {
     this.play('bonus')
   }
 
-  private wrong(text: string, sub: string) {
+  private wrong(text: string, sub: string, kind: Kind | 'none') {
     this.combo = 0
     this.wrongTaps++
     this.lastWrongAt = this.t
     this.deafUntilT = this.t + 0.5
     if (this.safe) {
       this.say(text, 'bad', `${sub} (practice: no life lost)`)
-      this.play('wrong')
+      this.play('wrong', kind)
       return
     }
     this.lives--
     this.say(text, 'bad', sub)
-    if (this.lives <= 0) { this.over = 'lost'; this.play('over') } else this.play('wrong')
+    if (this.lives <= 0) { this.over = 'lost'; this.play('over') } else this.play('wrong', kind)
   }
 
   private say(text: string, tone: Popup['tone'], sub?: string) {

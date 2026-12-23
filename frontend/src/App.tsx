@@ -42,6 +42,7 @@ export default function App() {
   }, [])
 
   const toggleSound = () => update({ ...save, settings: { ...save.settings, sound: !save.settings.sound } }, true)
+  const toggleShake = () => update({ ...save, settings: { ...save.settings, shake: !save.settings.shake } }, true)
   const launch = () => setView({ screen: 'launch', setup: makeSetup(save) })
 
   const launched = (setup: RunSetup, mod: LaunchMod) => setView({ screen: 'observe', setup: { ...setup, launch: mod } })
@@ -67,12 +68,12 @@ export default function App() {
 
   switch (view.screen) {
     case 'hangar':
-      return <><Starfield /><Hangar save={save} onChange={update} onLaunch={launch} onToggleSound={toggleSound} /></>
+      return <><Starfield /><Hangar save={save} onChange={update} onLaunch={launch} onToggleSound={toggleSound} onToggleShake={toggleShake} /></>
     case 'launch':
       return <><Starfield /><LaunchSeq key={view.setup.seed} loadout={view.setup.loadout} seed={view.setup.seed}
         allowEvent={!view.setup.teach} onDone={(mod) => launched(view.setup, mod)} /></>
     case 'observe':
-      return <Observe setup={view.setup} sound={save.settings.sound} onToggleSound={toggleSound} onDone={(stats) => finished(view.setup, stats)} />
+      return <Observe setup={view.setup} sound={save.settings.sound} shake={save.settings.shake} onToggleSound={toggleSound} onDone={(stats) => finished(view.setup, stats)} />
     case 'results':
       return <><Starfield /><RunResults report={view.report} coins={save.coins}
         onUpgrade={() => setView({ screen: 'hangar' })}

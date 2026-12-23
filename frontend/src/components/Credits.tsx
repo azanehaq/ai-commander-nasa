@@ -9,15 +9,19 @@ export function CreditLine({ className = '' }: { className?: string }) {
   return <p className={`mx-auto max-w-[56ch] text-center text-[11px] leading-snug text-slate-500 ${className}`}>{DATA_CREDIT}</p>
 }
 
-export function CreditsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreditsPanel({ open, onClose, shake, onToggleShake }: { open: boolean; onClose: () => void; shake: boolean; onToggleShake: () => void }) {
   return (
     <Modal open={open} onClose={onClose} label="Credits">
       <Panel className="p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white"><Info className="h-5 w-5 text-cyan-300" />Credits</h2>
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white"><Info className="h-5 w-5 text-cyan-300" />Settings & credits</h2>
           <button aria-label="Close" onClick={onClose} className="-mr-2 -mt-2 flex h-11 w-11 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10"><X className="h-5 w-5" /></button>
         </div>
-        <h3 className="mt-3 text-xs font-semibold uppercase tracking-wider text-cyan-300">Data</h3>
+        <button role="switch" aria-checked={shake} onClick={onToggleShake}
+          className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl bg-space-800/70 px-4 text-sm text-slate-200">
+          Screen shake on wrong taps <span className={`font-bold ${shake ? 'text-emerald-300' : 'text-slate-400'}`}>{shake ? 'ON' : 'OFF'}</span>
+        </button>
+        <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-cyan-300">Data</h3>
         <p className="mt-1 text-sm leading-relaxed text-slate-200">{DATA_CREDIT}</p>
         <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-cyan-300">AI Scientist</h3>
         <p className="mt-1 text-sm leading-relaxed text-slate-200">

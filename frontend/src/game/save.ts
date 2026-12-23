@@ -20,14 +20,14 @@ export interface Save {
   runs: number
   firstRunDone: boolean
   hangarHintSeen: boolean
-  settings: { sound: boolean }
+  settings: { sound: boolean; shake: boolean }
 }
 
 export function freshSave(): Save {
   return {
     version: SAVE_VERSION, coins: 0, owned: { ...STARTER }, equipped: { ...STARTER }, unlockedSectors: 1, sector: 1,
     best: {}, careerScore: 0, rank: RANKS[0].name, runs: 0, firstRunDone: false, hangarHintSeen: false,
-    settings: { sound: true },
+    settings: { sound: true, shake: true },
   }
 }
 
@@ -52,7 +52,7 @@ export function migrate(raw: unknown): Save {
   s.runs = Math.max(0, Math.floor(num(r.runs, 0)))
   s.firstRunDone = !!r.firstRunDone
   s.hangarHintSeen = !!r.hangarHintSeen
-  s.settings = { sound: r.settings?.sound !== false }
+  s.settings = { sound: r.settings?.sound !== false, shake: r.settings?.shake !== false }
   return s
 }
 

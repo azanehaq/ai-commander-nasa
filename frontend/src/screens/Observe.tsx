@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx, unlockAudio } from '../audio/sound'
 import curves from '../data/curves.json'
-import { Engine, type Sound } from '../game/engine'
+import { Engine, type Sound, type SoundDetail } from '../game/engine'
 import { draw } from '../game/renderer'
 import { runConfig, type RunSetup, type RunStats } from '../game/run'
 import type { Curve } from '../game/signal'
 
-const SOUNDS: Record<Sound, () => void> = {
-  perfect: sfx.select, good: sfx.click, miss: sfx.deploy, wrong: sfx.error, over: sfx.failure, complete: sfx.success,
-  slow: sfx.scan, bonus: sfx.go,
+const SOUNDS: Record<Sound, (d: SoundDetail) => void> = {
+  perfect: (d) => sfx.hit(typeof d === 'number' ? d : 1, true), good: (d) => sfx.hit(typeof d === 'number' ? d : 1, false),
+  miss: sfx.deploy, wrong: (d) => sfx.trap(typeof d === 'string' ? d : 'none'), over: sfx.failure, complete: sfx.success,
+  slow: sfx.scan, bonus: sfx.go, whoosh: sfx.whoosh,
 }
+const FREEZE_MS = 60
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const END_DELAY_MS = 1400 // let the last feedback show before the results screen
 
-export function Observe({ setup, sound, onToggleSound, onDone }: {
-  setup: RunSetup; sound: boolean; onToggleSound: () => void; onDone: (stats: RunStats) => void
+export function Observe({ setup, sound, shake, onToggleSound, onDone }: {
+  setup: RunSetup; sound: boolean; shake: boolean; onToggleSound: () => void; onDone: (stats: RunStats) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gameRef = useRef<Engine | null>(null)
   const doneRef = useRef(onDone)
+  const shakeRef = useRef(shake)
+  shakeRef.current = shake
   doneRef.current = onDone
   const [slowLabel, setSlowLabel] = useState('')
 
@@ -26,8 +31,10 @@ export function Observe({ setup, sound, onToggleSound, onDone }: {
   useEffect(() => {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d', { alpha: false })!
-    let w = 0, h = 0, raf = 0, last = performance.now(), overAt = 0, paused = false, label = ''
-    const game = new Engine(curves as Curve[], runConfig(setup), (s) => SOUNDS[s]())
+    let w = 0, h = 0, raf = 0, last = performance.now(), overAt = 0, paused = false, label = '', freezeUntil = 0
+    let seenHit: unknown = null
+    const reduce = reducedMotion()
+    const game = new Engine(curves as Curve[], runConfig(setup), (s, d) => SOUNDS[s](d))
     gameRef.current = game
     if (import.meta.env.DEV) Object.assign(window, { __transit: game })
 
@@ -47,7 +54,12 @@ export function Observe({ setup, sound, onToggleSound, onDone }: {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
-      if (!paused) game.update(dt)
+      // Freeze-frame: hold the game for a moment after a PERFECT (not with reduced motion)
+      if (game.lastHit !== seenHit) {
+        seenHit = game.lastHit
+        if (game.lastHit?.perfect && !reduce) freezeUntil = now + FREEZE_MS
+      }
+      if (!paused && now >= freezeUntil) game.update(dt)
       if (game.over) {
         if (!overAt) overAt = now
         else if (now - overAt > END_DELAY_MS && overAt > 0) {
@@ -59,7 +71,7 @@ export function Observe({ setup, sound, onToggleSound, onDone }: {
           })
         }
       }
-      if (w && h) draw(ctx, w, h, game, paused)
+      if (w && h) draw(ctx, w, h, game, { paused, shake: shakeRef.current && !reduce })
       const next = slowText()
       if (next !== label) { label = next; setSlowLabel(next) }
     }

@@ -37,13 +37,15 @@ export interface SignalEvent extends Body {
   curve?: Curve
   /** AI Scientist hint shown before this event, from the curve's real aiScore. */
   hint?: { planet: boolean; score: number; judged: boolean }
+  /** The crossing sound has played (planets only). */
+  crossed?: boolean
 }
 
 /** Planets stay above this line, eclipsing binaries cross it. Matches RED_LINE_H in tools/export_curves.py. */
 export const RED_LINE = 0.72
 
 const PTS_PER_DURATION = 128 / 6
-const DURATION_U = 0.45 // one transit duration on screen, in u
+export const DURATION_U = 0.45 // one transit duration on screen, in u
 
 function realDip(c: Curve, halfDur: number): Body {
   const flat = c.type === 'flat'
