@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditsPanel } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
-import { SpacecraftPreview } from '../components/SpacecraftPreview'
-import { effectText, evaluate, partStats, previewDesign, price, SLOT_INFO } from '../game/parts'
+import { ShipPreview } from '../components/ShipPreview'
+import { Sparkle } from '../components/Sparkle'
+import { effectText, evaluate, partStats, price, SLOT_INFO } from '../game/parts'
 import { buy, equip, rankFor, type Save } from '../game/save'
 import { MAX_SECTOR, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
 
@@ -17,6 +18,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
   const [slot, setSlot] = useState<Slot>('telescope')
   const [flash, setFlash] = useState<string | null>(null)
   const [credits, setCredits] = useState(false)
+  const [burst, setBurst] = useState(0)
   const ev = evaluate(save.equipped)
   const reach = MAX_SECTOR[save.equipped.rocket]
   const sectorOk = save.sector <= reach
@@ -27,7 +29,8 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
   const doBuy = (s: Slot) => {
     const next = buy(save, s)
     if (!next) { sfx.error(); return }
-    sfx.success()
+    sfx.sparkle()
+    setBurst((b) => b + 1)
     next.hangarHintSeen = true
     setFlash(`${SLOT_INFO[s].tiers[next.owned[s]]} installed!`)
     onChange(next, true)
@@ -46,8 +49,9 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
       {/* Header */}
       <header className="mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-sm font-black tracking-wider text-cyan-300 glow-text sm:text-base sm:tracking-widest">AI COMMANDER: PLANET HUNTER</div>
-          <div className="text-xs text-slate-400">{rank.name} · {save.careerScore.toLocaleString()} career pts</div>
+          <div className="font-display text-[10px] font-bold tracking-[0.25em] text-cyan-300/80 sm:text-xs">AI COMMANDER</div>
+          <div className="truncate font-display text-base font-black tracking-wider text-cyan-200 glow-text sm:text-lg sm:tracking-widest">PLANET HUNTER</div>
+          <div className="truncate text-xs text-slate-400">{rank.name} · {save.careerScore.toLocaleString()} pts</div>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 font-display text-sm font-bold text-amber-200 tabular-nums" aria-label={`${save.coins} coins`}>
           <Coins className="h-4 w-4" />{save.coins}
@@ -75,8 +79,8 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
         <div>
           {/* Spacecraft + checks (phones: compact, on top) */}
           <Panel className="mb-3 p-3 lg:hidden">
-            <div className="grid grid-cols-[120px_1fr] items-center gap-3 [@media(max-height:500px)]:grid-cols-1">
-              <div className="h-24 overflow-hidden [@media(max-height:500px)]:hidden"><div className="origin-top-left scale-[0.6]" style={{ width: '200px' }}><SpacecraftPreview design={previewDesign(save.equipped)} compact /></div></div>
+            <div className="grid grid-cols-[130px_1fr] items-center gap-3 [@media(max-height:500px)]:grid-cols-1">
+              <div className="relative [@media(max-height:500px)]:hidden"><Sparkle burst={burst} /><ShipPreview loadout={save.equipped} className="h-24 w-full" /></div>
               <Checks ev={ev} />
             </div>
           </Panel>
@@ -149,9 +153,10 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
 
         {/* Desktop side panel */}
         <div className="hidden lg:sticky lg:top-4 lg:block lg:self-start">
-          <Panel className="p-4">
+          <Panel className="relative p-4">
+            <Sparkle burst={burst} />
             <div className="hud-label">Your spacecraft</div>
-            <SpacecraftPreview design={previewDesign(save.equipped)} compact />
+            <ShipPreview loadout={save.equipped} className="h-44 w-full" />
             <Checks ev={ev} />
           </Panel>
           <div className="mt-4">{launchButton}</div>

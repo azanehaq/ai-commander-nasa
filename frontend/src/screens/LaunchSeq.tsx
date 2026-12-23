@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { sfx, unlockAudio } from '../audio/sound'
 import { Panel } from '../components/kit'
 import { Rocket } from '../components/RocketArt'
-import { SpacecraftPreview } from '../components/SpacecraftPreview'
-import { previewDesign, type Loadout } from '../game/parts'
+import { ShipPreview } from '../components/ShipPreview'
+import type { Loadout } from '../game/parts'
 import { makeRng } from '../game/rng'
 import type { LaunchMod } from '../game/run'
 import { LAUNCH_EVENT_CHANCE, LAUNCH_EVENT_WINDOW, SHIELD_BONUS_COINS } from '../game/tuning'
@@ -14,6 +14,8 @@ import { LAUNCH_EVENT_CHANCE, LAUNCH_EVENT_WINDOW, SHIELD_BONUS_COINS } from '..
 const PHASES = ['Liftoff!', 'Reaching orbit…', 'Opening the telescope…', 'Unfolding solar panels…', 'Calling home…', 'Ready to observe!']
 const COUNT_MS = 600
 const STEP_MS = 800
+// Exhaust particles: fixed spread per index so renders are stable.
+const SMOKE = Array.from({ length: 16 }, (_, i) => ({ x: ((i * 37) % 23) - 11, d: 0.45 + ((i * 13) % 7) * 0.05, delay: (i % 8) * 0.06, s: 0.6 + ((i * 7) % 5) * 0.15 }))
 
 const EVENTS = {
   storm: { title: 'Solar storm!', action: 'TAP TO SHIELD', win: 'Shielded! +1 life this run', lose: 'Storm hit: -10% coins this run' },
@@ -75,7 +77,9 @@ export function LaunchSeq({ loadout, seed, allowEvent, onDone }: {
   return (
     <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-3 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
       onPointerDown={(e) => { if (e.isPrimary) onTap() }}>
-      <Panel className="relative h-[min(440px,72svh)] w-full max-w-2xl overflow-hidden select-none">
+      <motion.div className="w-full max-w-2xl" animate={step === 0 && !reduce ? { x: [0, -6, 6, -5, 5, -3, 3, 0], y: [0, 2, -2, 2, -1, 1, 0, 0] } : { x: 0, y: 0 }}
+        transition={{ duration: 0.6 }}>
+      <Panel className="relative h-[min(440px,72svh)] w-full overflow-hidden select-none">
         <motion.div className="absolute inset-0" animate={{ background: inSpace ? 'linear-gradient(#03050d,#070b1a)' : 'linear-gradient(#0b1a3a,#1e3a8a 70%,#7c2d12)' }} transition={{ duration: 1.2 }} />
         <AnimatePresence mode="wait">
           {!inSpace ? (
@@ -83,27 +87,36 @@ export function LaunchSeq({ loadout, seed, allowEvent, onDone }: {
               <motion.div animate={step >= 0 ? { y: -520 } : { y: 0 }} transition={{ duration: 1.8, ease: 'easeIn' }} className="flex origin-bottom scale-75 flex-col items-center sm:scale-100">
                 <Rocket heavy={Math.min(2, loadout.rocket)} />
                 {step >= 0 && (
-                  <motion.div className="-mt-3 h-24 w-10 rounded-full bg-gradient-to-b from-amber-200 via-orange-500 to-transparent blur-[2px]"
-                    animate={{ scaleY: [1, 1.3, 0.9, 1.2], opacity: [0.9, 1, 0.8, 1] }} transition={{ duration: 0.25, repeat: Infinity }} />
+                  <div className="relative -mt-3 flex justify-center">
+                    <motion.div className="h-24 w-10 rounded-full bg-gradient-to-b from-amber-200 via-orange-500 to-transparent blur-[2px]"
+                      animate={{ scaleY: [1, 1.3, 0.9, 1.2], opacity: [0.9, 1, 0.8, 1] }} transition={{ duration: 0.25, repeat: Infinity }} />
+                    {!reduce && SMOKE.map((p, i) => (
+                      <motion.span key={i} className={`absolute top-10 h-5 w-5 rounded-full ${i % 3 ? 'bg-slate-300/50' : 'bg-orange-300/70'}`}
+                        initial={{ y: 0, x: 0, opacity: 0.9, scale: p.s * 0.5 }}
+                        animate={{ y: 110, x: p.x * 5, opacity: 0, scale: p.s * 2.2 }}
+                        transition={{ duration: p.d, delay: p.delay, repeat: Infinity, ease: 'easeOut' }} />
+                    ))}
+                  </div>
                 )}
               </motion.div>
               <div className="h-6 w-full bg-slate-800" />
-              {step === -1 && (
-                <motion.div key={count} initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                  className="absolute inset-0 flex items-center justify-center font-display text-8xl font-black text-white glow-text" aria-live="assertive">
-                  {count > 0 ? count : 'GO'}
-                </motion.div>
-              )}
             </motion.div>
           ) : (
             <motion.div key="space" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0">
               <div className="absolute -bottom-[340px] left-1/2 h-[480px] w-[480px] max-w-none -translate-x-1/2 rounded-full bg-gradient-to-t from-blue-900 via-blue-600 to-cyan-300 opacity-80 shadow-[0_0_80px_rgba(56,189,248,0.6)]" />
-              <motion.div className="absolute inset-x-0 top-10" initial={{ scale: 0.6 }} animate={{ scale: 1, y: [0, -6, 0] }} transition={{ y: { duration: 4, repeat: Infinity }, scale: { duration: 0.8 } }}>
-                <SpacecraftPreview design={previewDesign(loadout)} deployed={step >= 3} />
+              <motion.div className="absolute inset-x-0 top-10 [@media(max-height:500px)]:top-8" initial={{ scale: 0.6 }} animate={{ scale: 1, y: [0, -6, 0] }} transition={{ y: { duration: 4, repeat: Infinity }, scale: { duration: 0.8 } }}>
+                <ShipPreview loadout={loadout} deployed={step >= 3} className="h-56 w-full sm:h-64 [@media(max-height:500px)]:h-36" />
               </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
+        {/* Countdown: above the rocket (left of it on short landscape screens) */}
+        {step === -1 && (
+                <motion.div key={count} initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                  className="absolute inset-x-0 top-[3.5rem] text-center font-display text-7xl font-black leading-none text-white glow-text sm:text-8xl [@media(max-height:500px)]:right-auto [@media(max-height:500px)]:left-8 [@media(max-height:500px)]:top-1/3 [@media(max-height:500px)]:text-6xl" aria-live="assertive">
+                  {count > 0 ? count : 'GO'}
+                </motion.div>
+              )}
 
         <div className="absolute inset-x-3 top-3 z-10 flex justify-center" aria-live="polite">
           <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-sm font-semibold text-cyan-100 backdrop-blur">
@@ -131,6 +144,7 @@ export function LaunchSeq({ loadout, seed, allowEvent, onDone }: {
           )}
         </AnimatePresence>
       </Panel>
+      </motion.div>
       <p className="flex items-center gap-1.5 text-sm text-slate-400">
         <FastForward className="h-4 w-4" />{event === 'live' ? 'Tap anywhere!' : 'Tap to skip'}
       </p>

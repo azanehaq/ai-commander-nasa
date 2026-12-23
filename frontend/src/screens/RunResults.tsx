@@ -1,5 +1,7 @@
-import { motion } from 'framer-motion'
-import { Coins, Rocket, Star, Wrench } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { sfx } from '../audio/sound'
 import { CreditLine } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
 import type { Reward, RunStats } from '../game/run'
@@ -17,11 +19,40 @@ export interface RunReport {
 }
 
 const STAR_LABELS = ['Survived', 'Accuracy 80%+', 'Combo 10+']
+const STAR_DELAY = 0.45 // seconds between stars
+const COUNT_START = 1.5 // coin count starts after the stars
+
+/** Counts from 0 to `target` with a tick sound; instant with reduced motion. */
+function useCountUp(target: number, delay: number, reduce: boolean) {
+  const [n, setN] = useState(reduce ? target : 0)
+  useEffect(() => {
+    if (reduce || target <= 0) { setN(target); return }
+    const dur = Math.min(1600, 400 + target * 8)
+    let raf = 0, lastTick = 0
+    const t0 = performance.now() + delay * 1000
+    const step = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / dur))
+      setN(Math.round(target * (1 - (1 - k) * (1 - k))))
+      if (k > 0 && now - lastTick > 55 && k < 1) { lastTick = now; sfx.tick() }
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [target, delay, reduce])
+  return n
+}
 
 export function RunResults({ report, coins, onUpgrade, onAgain }: {
   report: RunReport; coins: number; onUpgrade: () => void; onAgain: () => void
 }) {
   const { stats, reward } = report
+  const reduce = !!useReducedMotion()
+  const shown = useCountUp(reward.coins, COUNT_START, reduce)
+  // One sound per earned star, in step with their animation
+  useEffect(() => {
+    const timers = reward.starsWhy.map((got, i) => got ? setTimeout(() => sfx.select(), (0.3 + i * STAR_DELAY) * 1000) : 0)
+    return () => timers.forEach((t) => t && clearTimeout(t))
+  }, [reward])
   const before = rankFor(report.careerBefore)
   const rank = rankFor(report.careerAfter)
   const promoted = rank.index > before.index
@@ -40,7 +71,7 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
         {report.isBest && <div className="mt-1 font-display text-sm font-bold text-amber-300">NEW SECTOR BEST!</div>}
         <div className="mt-3 flex justify-center gap-3">
           {reward.starsWhy.map((got, i) => (
-            <motion.div key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.2 + i * 0.15, type: 'spring' }} className="flex w-24 flex-col items-center">
+            <motion.div key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * STAR_DELAY, type: 'spring', stiffness: 260, damping: 12 }} className="flex w-24 flex-col items-center">
               <Star className={`h-10 w-10 ${got ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`} aria-hidden />
               <span className={`text-[11px] ${got ? 'text-amber-100' : 'text-slate-500'}`}>{STAR_LABELS[i]}</span>
             </motion.div>
@@ -55,7 +86,7 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
       <Panel className="mt-4 p-4">
         <div className="flex items-center justify-between">
           <span className="hud-label">Coins earned</span>
-          <span className="flex items-center gap-1.5 font-display text-xl font-black text-amber-200"><Coins className="h-5 w-5" />+{reward.coins}</span>
+          <span className="flex items-center gap-1.5 font-display text-xl font-black text-amber-200"><Coins className="h-5 w-5" /><span className="tabular-nums">+{shown}</span></span>
         </div>
         <ul className="mt-2 space-y-0.5 text-sm">
           {reward.lines.map((l) => (
@@ -68,7 +99,15 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
       {found.length > 0 && (
         <Panel className="mt-3 p-4">
           <div className="hud-label mb-1.5">Planets found this run ({found.length})</div>
-          <p className="text-sm leading-relaxed text-slate-200">{found.join(' · ')}</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {found.map((name, i) => (
+              <motion.li key={name} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: reduce ? 0 : COUNT_START + 0.3 + i * 0.06 }}
+                className="flex items-center gap-1 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-100">
+                <Orbit className="h-3.5 w-3.5 text-emerald-300" />{name}<span className="text-[10px] font-normal uppercase tracking-wider text-emerald-300/80">found</span>
+              </motion.li>
+            ))}
+          </ul>
         </Panel>
       )}
 
