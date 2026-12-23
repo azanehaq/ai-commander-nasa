@@ -57,7 +57,54 @@ function noise(dur: number, vol = 0.12, cutoff = 600) {
   src.start()
 }
 
+/** Band-passed noise sweep: a soft "whoosh". */
+function sweep(dur: number, vol: number, from: number, to: number) {
+  const a = ac()
+  if (!a) return
+  const len = Math.floor(a.sampleRate * dur)
+  const buf = a.createBuffer(1, len, a.sampleRate)
+  const data = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
+  const src = a.createBufferSource()
+  src.buffer = buf
+  const f = a.createBiquadFilter()
+  f.type = 'bandpass'
+  f.Q.value = 1.4
+  f.frequency.setValueAtTime(from, a.currentTime)
+  f.frequency.exponentialRampToValueAtTime(to, a.currentTime + dur)
+  const g = a.createGain()
+  g.gain.setValueAtTime(0.0001, a.currentTime)
+  g.gain.exponentialRampToValueAtTime(vol, a.currentTime + dur * 0.45)
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur)
+  src.connect(f).connect(g).connect(a.destination)
+  src.start()
+}
+
+const semis = (n: number) => Math.pow(2, n / 12)
+
 export const sfx = {
+  /** Planet hit: pitch climbs one semitone per hit in a row (capped), a sparkle on top for PERFECT. */
+  hit: (combo: number, perfect: boolean) => {
+    const f = 523 * semis(Math.min(14, Math.max(0, combo - 1)))
+    tone(f, 0.09, 'sine', 0.07)
+    tone(f * 1.5, 0.12, 'triangle', 0.04, 0.04)
+    if (perfect) tone(f * 2, 0.16, 'sine', 0.035, 0.08)
+  },
+  whoosh: () => sweep(0.45, 0.035, 320, 1400),
+  /** Wrong tap, one sound per trap type. */
+  trap: (kind: string) => {
+    switch (kind) {
+      case 'eclipse': tone(150, 0.28, 'square', 0.04, 0, 90); tone(156, 0.28, 'square', 0.03, 0, 94); break // deep two-tone "bwong"
+      case 'spot': tone(120, 0.22, 'triangle', 0.09, 0, 80); break // muffled thud
+      case 'spike': [0, 0.05, 0.1].forEach((d) => tone(900 + d * 2000, 0.035, 'square', 0.035, d)); break // digital stutter
+      case 'flare': tone(1400, 0.3, 'sawtooth', 0.03, 0, 260); break // bright zap falling
+      default: tone(190, 0.22, 'sawtooth', 0.035, 0, 150) // dull buzz
+    }
+  },
+  /** Coin counter tick. */
+  tick: () => tone(1500, 0.03, 'square', 0.018),
+  /** Purchase sparkle. */
+  sparkle: () => [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.14, 'sine', 0.045, i * 0.05)),
   click: () => tone(660, 0.06, 'triangle', 0.05),
   select: () => { tone(520, 0.07, 'sine', 0.06); tone(880, 0.09, 'sine', 0.05, 0.05) },
   error: () => { tone(220, 0.15, 'square', 0.04); tone(165, 0.2, 'square', 0.04, 0.12) },
