@@ -68,3 +68,19 @@ button { touch-action: manipulation; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- TRANSIT play screen ---------- */
+.play-root { position: fixed; inset: 0; background: #0b0f1a; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.play-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+.play-mute { position: absolute; right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top));
+  min-height: 44px; padding: 0 10px; font-size: 12px; color: #9ca3af; }
+/* Taps fall through to the canvas, so the whole screen is the retry button. */
+.play-over { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 16px; text-align: center; background: rgba(5, 8, 16, 0.86); color: #d1d5db; }
+.play-over-title { font-size: 18px; font-weight: 700; letter-spacing: 0.1em; }
+.play-over-score { font-size: 56px; line-height: 1; font-weight: 800; color: #fff; }
+.play-over-stats { font-size: 14px; }
+.play-over-retry { margin-top: 10px; font-size: 18px; font-weight: 800; color: #4ade80; }
+.play-over-credit { margin-top: 14px; max-width: 46ch; font-size: 11px; line-height: 1.4; color: #8b95a7; }

@@ -17,6 +17,11 @@ function ac(): AudioContext | null {
   }
 }
 
+/** Call from a tap or key press: browsers keep audio suspended until then. */
+export function unlockAudio() {
+  ac()
+}
+
 function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.08, delay = 0, slideTo?: number) {
   const a = ac()
   if (!a) return
