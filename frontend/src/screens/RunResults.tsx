@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { Coins, Rocket, Star, Wrench } from 'lucide-react'
+import { CreditLine } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
 import type { Reward, RunStats } from '../game/run'
 import { rankFor } from '../game/save'
@@ -89,11 +90,7 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
         <Button className="!py-4" onClick={onAgain}><Rocket className="h-5 w-5" /> LAUNCH AGAIN</Button>
       </div>
 
-      <p className="mx-auto mt-5 max-w-[52ch] text-center text-[11px] leading-snug text-slate-500">
-        Planet and eclipse dip shapes are real Kepler mission data from the Exoplanet Archive and MAST. Depths are rescaled;
-        timing, glitches, starspots, flares and added noise are simulated. AI hints use the score of a small neural network trained on Kepler data,
-        precomputed for each curve. Not affiliated with any space agency.
-      </p>
+      <CreditLine className="mt-5" />
     </main>
   )
 }

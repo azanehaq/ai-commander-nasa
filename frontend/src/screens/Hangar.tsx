@@ -1,6 +1,7 @@
-import { Antenna, Camera, Check, CheckCircle2, Coins, Globe2, Lock, Rocket, Star, Sun, Telescope, Volume2, VolumeX, XCircle } from 'lucide-react'
+import { Antenna, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Rocket, Star, Sun, Telescope, Volume2, VolumeX, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { sfx } from '../audio/sound'
+import { CreditsPanel } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
 import { SpacecraftPreview } from '../components/SpacecraftPreview'
 import { effectText, evaluate, partStats, previewDesign, price, SLOT_INFO } from '../game/parts'
@@ -15,6 +16,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
   const hint = !save.hangarHintSeen
   const [slot, setSlot] = useState<Slot>('telescope')
   const [flash, setFlash] = useState<string | null>(null)
+  const [credits, setCredits] = useState(false)
   const ev = evaluate(save.equipped)
   const reach = MAX_SECTOR[save.equipped.rocket]
   const sectorOk = save.sector <= reach
@@ -50,6 +52,8 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
         <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 font-display text-sm font-bold text-amber-200 tabular-nums" aria-label={`${save.coins} coins`}>
           <Coins className="h-4 w-4" />{save.coins}
         </span>
+        <button aria-label="Credits" title="Credits" onClick={() => { sfx.click(); setCredits(true) }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10"><Info className="h-5 w-5" /></button>
         <button aria-label={save.settings.sound ? 'Mute sound' : 'Enable sound'} onClick={onToggleSound}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10">
           {save.settings.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
@@ -163,6 +167,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
           {launchButton}
         </div>
       </div>
+      <CreditsPanel open={credits} onClose={() => setCredits(false)} />
     </main>
   )
 }

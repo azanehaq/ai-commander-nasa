@@ -11,7 +11,7 @@ export const PRICES: Record<Slot, readonly number[]> = {
   camera: [0, 70, 200, 450],
   solar: [0, 60, 180, 420],
   antenna: [0, 50, 160, 400],
-  rocket: [0, 150, 400, 900],
+  rocket: [0, 250, 500, 1000],
   orbit: [0, 70, 200, 450],
 }
 
@@ -62,7 +62,7 @@ export const SECTORS: Sector[] = [
 ]
 
 // ---- run ----
-export const RUN_SECONDS = 120
+export const RUN_SECONDS = 90
 export const PRACTICE_SECONDS = 20 // first run only: no lives lost, guided hints
 export const RAMP_START = 20 // speed stays at startSpeed until here, then ramps to maxSpeed
 

@@ -1,12 +1,12 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { ArrowLeft, Check, ChevronDown, CircleHelp, Compass, Lightbulb, RotateCcw, Shield, Volume2, VolumeX, X, XCircle } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { sfx } from '../audio/sound'
 import { useGame, type Screen } from '../game/store'
 import { useTutorial } from './Tutorial'
 
-import { Button, Panel } from './kit'
-export { Button, Panel, StatusIcon } from './kit'
+import { Button, Modal, Panel } from './kit'
+export { Button, Modal, Panel, StatusIcon } from './kit'
 
 export function ScreenWrap({ children, wide = false, bottomBar = false }: { children: ReactNode; wide?: boolean; bottomBar?: boolean }) {
   return (
@@ -105,36 +105,6 @@ export function Meter({ label, value, display, max, warnAt, failAt, invert, icon
       </div>
       {sub && <div className="mt-0.5 text-[11px] text-slate-400">{sub}</div>}
     </div>
-  )
-}
-
-/** Accessible dialog: scrolls on short screens, respects safe areas, closes with Escape. */
-export function Modal({ open, onClose, children, label, maxWidth = 'max-w-lg' }: {
-  open: boolean; onClose?: () => void; children: ReactNode; label: string; maxWidth?: string
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const prev = document.activeElement as HTMLElement | null
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && onClose) onClose() }
-    window.addEventListener('keydown', onKey)
-    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>('[data-autofocus], button')?.focus(), 50)
-    document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); clearTimeout(t); document.body.style.overflow = ''; prev?.focus?.() }
-  }, [open, onClose])
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/75 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-          <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={label}
-            initial={{ y: 24, opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} transition={{ duration: 0.22 }}
-            onClick={(e) => e.stopPropagation()} className={`my-auto w-full ${maxWidth}`}>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   )
 }
 
