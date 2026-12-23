@@ -238,9 +238,11 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
   const top = fs * 2
   battery(ctx, 12, top, g.lives, g.maxLives, g.t - g.lastWrongAt < 0.4 && !g.safe)
   text(ctx, String(g.score), w / 2, top, fs * 1.9, '#ffffff', 'center')
-  if (g.combo > 0) {
+  if (g.combo > 0 && mult < 2) {
+    text(ctx, `${g.combo} in a row`, w / 2, top + fs * 1.8, fs * 0.8, '#94a3b8', 'center')
+  } else if (g.combo > 0) {
     const pulse = g.t - g.multiplierUpAt < 0.3 ? 1 + 0.35 * (1 - (g.t - g.multiplierUpAt) / 0.3) : 1
-    const col = mult > 1 ? COMBO_COLOR[mult] || TONE.good : '#9ca3af'
+    const col = COMBO_COLOR[mult] || TONE.good
     const y = top + fs * 1.8
     const badge = `x${mult}`
     ctx.font = `800 ${fs * pulse}px ${FONT}`

@@ -125,7 +125,8 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound, onToggleShake 
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-[11px] uppercase tracking-wider text-slate-400">{tier === 0 ? 'Starter' : `Mk ${tier + 1}`}</div>
-                      <div className={`font-display text-sm font-bold ${owned || next ? 'text-white' : 'text-slate-400'}`}>{name}</div>
+                      <div title={name} className={`truncate font-display text-sm font-bold ${owned || next ? 'text-white' : 'text-slate-400'}`}>{info.short[tier]}</div>
+                      {name !== info.short[tier] && <div className="truncate text-[11px] text-slate-400">{name}</div>}
                       <div className="mt-0.5 text-sm font-semibold text-cyan-300">{effectText(slot, tier)}</div>
                     </div>
                     {equipped && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cyan-400 text-slate-950" aria-label="Equipped"><Check className="h-4 w-4" /></span>}

@@ -8,21 +8,29 @@ import {
 
 export type Loadout = Record<Slot, number>
 
-export interface SlotInfo { label: string; does: string; tiers: [string, string, string, string] }
+type Four = [string, string, string, string]
+/** tiers: full names; short: max ~14 characters, for the 2-column phone cards. */
+export interface SlotInfo { label: string; does: string; tiers: Four; short: Four }
 
 export const SLOT_INFO: Record<Slot, SlotInfo> = {
   telescope: { label: 'Telescope', does: 'See dips coming sooner',
-    tiers: ['Pathfinder 0.3 m', 'Kepler-class 0.95 m', 'Deep-Field 1.4 m', 'Titan 2.4 m'] },
+    tiers: ['Pathfinder 0.3 m', 'Kepler-class 0.95 m', 'Deep-Field 1.4 m', 'Titan 2.4 m'],
+    short: ['Pathfinder', 'Kepler-class', 'Deep-Field', 'Titan'] },
   camera: { label: 'Camera', does: 'Less noise on the light curve',
-    tiers: ['Single-CCD Photometer', 'Wide-Field CCD Array', 'Precision Photometer', 'Cryo Photometer'] },
+    tiers: ['Single-CCD Photometer', 'Wide-Field CCD Array', 'Precision Photometer', 'Cryo Photometer'],
+    short: ['Single CCD', 'Wide-Field CCD', 'Precision', 'Cryo'] },
   solar: { label: 'Solar panels', does: 'Bigger battery = more lives',
-    tiers: ['Twin Panels', 'Quad Array', 'Deployable Wings', 'Roll-Out Arrays'] },
+    tiers: ['Twin Panels', 'Quad Array', 'Deployable Wings', 'Roll-Out Arrays'],
+    short: ['Twin Panels', 'Quad Array', 'Wings', 'Roll-Out'] },
   antenna: { label: 'Antenna', does: 'More coins per planet',
-    tiers: ['Low-Gain Antenna', 'High-Gain Dish', 'Ka-Band Dish', 'Laser Comms'] },
+    tiers: ['Low-Gain Antenna', 'High-Gain Dish', 'Ka-Band Dish', 'Laser Comms'],
+    short: ['Low-Gain', 'High-Gain', 'Ka-Band', 'Laser Comms'] },
   rocket: { label: 'Rocket', does: 'Lifts more, reaches harder sectors',
-    tiers: ['Light Lift Rocket', 'Medium Lift Rocket', 'Heavy Lift Rocket', 'Super Heavy Rocket'] },
+    tiers: ['Light Lift Rocket', 'Medium Lift Rocket', 'Heavy Lift Rocket', 'Super Heavy Rocket'],
+    short: ['Light Lift', 'Medium Lift', 'Heavy Lift', 'Super Heavy'] },
   orbit: { label: 'Orbit', does: 'Slow-motion power-up',
-    tiers: ['Low Earth Orbit', 'Earth-Trailing Orbit', 'Sun-Earth L2', 'Deep Halo Orbit'] },
+    tiers: ['Low Earth Orbit', 'Earth-Trailing Orbit', 'Sun-Earth L2', 'Deep Halo Orbit'],
+    short: ['Low Earth', 'Earth-Trailing', 'Sun-Earth L2', 'Deep Halo'] },
 }
 
 export const STARTER: Loadout = { telescope: 0, camera: 0, solar: 0, antenna: 0, rocket: 0, orbit: 0 }
