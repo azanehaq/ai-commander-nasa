@@ -71,7 +71,7 @@ export const COINS_PER_PLANET = 2
 export const COINS_PER_PERFECT = 1 // on top of COINS_PER_PLANET
 export const COINS_SURVIVED = 15
 export const COINS_PER_STAR = 5
-export const COINS_FIRST_RUN = 30 // welcome bonus so the first upgrade is affordable right away
+export const COINS_FIRST_RUN = 50 // welcome bonus so the first upgrade is affordable right away
 export const STAR_ACCURACY = 0.8
 export const STAR_COMBO = 10
 

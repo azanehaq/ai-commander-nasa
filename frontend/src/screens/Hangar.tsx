@@ -44,7 +44,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
       {/* Header */}
       <header className="mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-sm font-black tracking-widest text-cyan-300 glow-text sm:text-base">AI COMMANDER: PLANET HUNTER</div>
+          <div className="truncate font-display text-sm font-black tracking-wider text-cyan-300 glow-text sm:text-base sm:tracking-widest">AI COMMANDER: PLANET HUNTER</div>
           <div className="text-xs text-slate-400">{rank.name} · {save.careerScore.toLocaleString()} career pts</div>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 font-display text-sm font-bold text-amber-200 tabular-nums" aria-label={`${save.coins} coins`}>
@@ -59,6 +59,11 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
       {hint && (
         <div className="mb-3 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-center font-display text-base font-bold text-amber-100" role="status">
           Upgrade your telescope! <span className="block text-xs font-normal text-amber-100/80">A bigger telescope shows dips sooner.</span>
+          {save.owned.telescope === 0 && (
+            <Button variant="amber" silent className="mt-2 w-full !py-2.5 next-action sm:w-auto" disabled={save.coins < price('telescope', 1)} onClick={() => doBuy('telescope')}>
+              <Coins className="h-4 w-4" /> BUY {SLOT_INFO.telescope.tiers[1]} · {price('telescope', 1)}
+            </Button>
+          )}
         </div>
       )}
 
@@ -66,8 +71,8 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
         <div>
           {/* Spacecraft + checks (phones: compact, on top) */}
           <Panel className="mb-3 p-3 lg:hidden">
-            <div className="grid grid-cols-[120px_1fr] items-center gap-3">
-              <div className="h-24 overflow-hidden"><div className="origin-top-left scale-[0.6]" style={{ width: '200px' }}><SpacecraftPreview design={previewDesign(save.equipped)} compact /></div></div>
+            <div className="grid grid-cols-[120px_1fr] items-center gap-3 [@media(max-height:500px)]:grid-cols-1">
+              <div className="h-24 overflow-hidden [@media(max-height:500px)]:hidden"><div className="origin-top-left scale-[0.6]" style={{ width: '200px' }}><SpacecraftPreview design={previewDesign(save.equipped)} compact /></div></div>
               <Checks ev={ev} />
             </div>
           </Panel>
@@ -98,7 +103,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
           </div>
           {flash && <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-300" role="status"><Check className="h-4 w-4" />{flash}</p>}
 
-          <div className="grid gap-2 sm:grid-cols-2" role="list" aria-label={`${info.label} tiers`}>
+          <div className="grid grid-cols-2 gap-2" role="list" aria-label={`${info.label} tiers`}>
             {info.tiers.map((name, tier) => {
               const owned = tier <= save.owned[slot]
               const equipped = save.equipped[slot] === tier
@@ -108,7 +113,7 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
               const st = partStats(slot, tier)
               return (
                 <div key={tier} role="listitem"
-                  className={`flex flex-col rounded-2xl p-3 ${equipped ? 'bg-cyan-400/15 ring-2 ring-cyan-400' : owned ? 'bg-space-800/70 ring-1 ring-white/10' : 'bg-space-900/60 ring-1 ring-white/5'}`}>
+                  className={`flex flex-col rounded-2xl p-2.5 sm:p-3 ${equipped ? 'bg-cyan-400/15 ring-2 ring-cyan-400' : owned ? 'bg-space-800/70 ring-1 ring-white/10' : 'bg-space-900/60 ring-1 ring-white/5'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-[11px] uppercase tracking-wider text-slate-400">{tier === 0 ? 'Starter' : `Mk ${tier + 1}`}</div>
@@ -121,14 +126,16 @@ export function Hangar({ save, onChange, onLaunch, onToggleSound }: {
                     {st.mass !== undefined && <span>{st.mass} kg</span>}
                     {st.power !== undefined && <span className={st.power > 0 ? 'text-emerald-300' : ''}>{st.power > 0 ? '+' : ''}{st.power} W</span>}
                   </div>
-                  <div className="mt-2">
+                  <div className="mt-auto pt-2">
                     {equipped ? <div className="py-2 text-center text-xs font-bold tracking-wider text-cyan-200">EQUIPPED</div>
                       : owned ? <Button variant="ghost" className="w-full !py-2" onClick={() => doEquip(slot, tier)}>EQUIP</Button>
                       : next ? (
                         <Button variant={afford ? 'amber' : 'ghost'} silent className={`w-full !py-2 ${afford && hint && slot === 'telescope' ? 'next-action' : ''}`} disabled={!afford} onClick={() => doBuy(slot)}>
-                          <Coins className="h-4 w-4" /> {afford ? `BUY ${cost}` : `${cost} (need ${cost - save.coins} more)`}
+                          <Coins className="h-4 w-4" /> {afford ? `BUY ${cost}` : cost}
                         </Button>
-                      ) : <div className="flex items-center justify-center gap-1.5 py-2 text-xs text-slate-500"><Lock className="h-3.5 w-3.5" />{cost} · buy Mk {tier} first</div>}
+                      ) : null}
+                    {next && !afford && <div className="mt-1 text-center text-[11px] text-slate-400">need {cost - save.coins} more</div>}
+                    {!owned && !next && <div className="flex items-center justify-center gap-1.5 py-2 text-xs text-slate-500"><Lock className="h-3.5 w-3.5" />{cost} · Mk {tier} first</div>}
                   </div>
                 </div>
               )
@@ -196,7 +203,7 @@ function SectorPicker({ save, reach, onPick }: { save: Save; reach: number; onPi
         })}
       </div>
       <p className="mt-1 text-xs text-slate-400">
-        {SECTORS[save.sector - 1].name}: faster, more traps, coins x{SECTORS[save.sector - 1].coinMul}
+        {SECTORS[save.sector - 1].name}{save.sector > 1 ? `: faster, more traps, coins x${SECTORS[save.sector - 1].coinMul}` : ': the easy field'}
         {save.unlockedSectors < 5 && ` · Rocket upgrades unlock more sectors`}
       </p>
     </div>
