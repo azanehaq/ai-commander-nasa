@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sfx, unlockAudio } from '../audio/sound'
 import curves from '../data/curves.json'
 import { Engine, type Sound, type SoundDetail } from '../game/engine'
-import { draw } from '../game/renderer'
+import { draw, prewarm } from '../game/renderer'
 import { runConfig, type RunSetup, type RunStats } from '../game/run'
 import type { Curve } from '../game/signal'
 
@@ -45,6 +45,7 @@ export function Observe({ setup, sound, shake, onToggleSound, onDone }: {
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      if (w && h) prewarm(ctx, w, h, game)
     }
 
     const slowText = () => game.slowing ? `SLOW ${game.slowLeft.toFixed(1)}s`

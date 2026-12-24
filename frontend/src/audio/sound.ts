@@ -1,15 +1,45 @@
 // Original synthesized sound effects via the Web Audio API (no audio files).
 let ctx: AudioContext | null = null
+let master: GainNode | null = null // every sound goes through here, so muting also cuts sounds already playing
+let noiseBuf: AudioBuffer | null = null
 let enabled = true
+const mutes = new Set<string>()
 
 export function setSoundEnabled(on: boolean) {
   enabled = on
+  applyMute()
+}
+
+/** Mutes all sound for a reason other than the player's own setting (an ad, the platform's mute button). */
+export function setMuted(reason: 'ad' | 'platform', on: boolean) {
+  if (on) mutes.add(reason)
+  else mutes.delete(reason)
+  applyMute()
+}
+
+const audible = () => enabled && mutes.size === 0
+function applyMute() {
+  if (master) master.gain.value = audible() ? 1 : 0
+}
+
+/** One second-long looped noise buffer shared by all noise sounds (building one per sound cost whole frames). */
+function noiseSource(a: AudioContext) {
+  if (!noiseBuf) {
+    noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate)
+    const data = noiseBuf.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  }
+  const src = a.createBufferSource()
+  src.buffer = noiseBuf
+  src.loop = true
+  return src
 }
 
 function ac(): AudioContext | null {
-  if (!enabled) return null
+  if (!audible()) return null
   try {
     if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+    if (!master) { master = ctx.createGain(); master.connect(ctx.destination); noiseSource(ctx) } // builds the noise now, not mid-run
     if (ctx.state === 'suspended') void ctx.resume()
     return ctx
   } catch {
@@ -34,7 +64,7 @@ function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.
   g.gain.setValueAtTime(0.0001, t)
   g.gain.exponentialRampToValueAtTime(vol, t + 0.01)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  o.connect(g).connect(a.destination)
+  o.connect(g).connect(master!)
   o.start(t)
   o.stop(t + dur + 0.02)
 }
@@ -42,31 +72,23 @@ function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.
 function noise(dur: number, vol = 0.12, cutoff = 600) {
   const a = ac()
   if (!a) return
-  const len = Math.floor(a.sampleRate * dur)
-  const buf = a.createBuffer(1, len, a.sampleRate)
-  const data = buf.getChannelData(0)
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len)
-  const src = a.createBufferSource()
-  src.buffer = buf
+  const src = noiseSource(a)
   const f = a.createBiquadFilter()
   f.type = 'lowpass'
   f.frequency.value = cutoff
   const g = a.createGain()
-  g.gain.value = vol
-  src.connect(f).connect(g).connect(a.destination)
+  g.gain.setValueAtTime(vol, a.currentTime)
+  g.gain.linearRampToValueAtTime(0, a.currentTime + dur)
+  src.connect(f).connect(g).connect(master!)
   src.start()
+  src.stop(a.currentTime + dur)
 }
 
 /** Band-passed noise sweep: a soft "whoosh". */
 function sweep(dur: number, vol: number, from: number, to: number) {
   const a = ac()
   if (!a) return
-  const len = Math.floor(a.sampleRate * dur)
-  const buf = a.createBuffer(1, len, a.sampleRate)
-  const data = buf.getChannelData(0)
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
-  const src = a.createBufferSource()
-  src.buffer = buf
+  const src = noiseSource(a)
   const f = a.createBiquadFilter()
   f.type = 'bandpass'
   f.Q.value = 1.4
@@ -76,8 +98,9 @@ function sweep(dur: number, vol: number, from: number, to: number) {
   g.gain.setValueAtTime(0.0001, a.currentTime)
   g.gain.exponentialRampToValueAtTime(vol, a.currentTime + dur * 0.45)
   g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur)
-  src.connect(f).connect(g).connect(a.destination)
+  src.connect(f).connect(g).connect(master!)
   src.start()
+  src.stop(a.currentTime + dur)
 }
 
 const semis = (n: number) => Math.pow(2, n / 12)

@@ -196,6 +196,15 @@ export class Engine {
     return true
   }
 
+  /** Continues a lost run with a few lives. Only the player's state changes: the curve ahead stays the same. */
+  revive(lives: number): boolean {
+    if (this.over !== 'lost') return false
+    this.over = null
+    this.lives = Math.min(this.maxLives, lives)
+    this.say('BATTERY RECHARGED', 'good')
+    return true
+  }
+
   /** `lag`: real seconds between the last update and the real moment of the tap (from the input event's timestamp). */
   tap(lag = 0) {
     if (this.over) return
@@ -284,6 +293,8 @@ export class Engine {
   }
 
   // ---- curve generation ----
+  // Fairness rule: everything below may depend only on the seed, the sector and the roster, never on taps, lives,
+  // slow motion or time. Position decides WHEN an event is generated, not WHICH one (tests/fairness.test.ts).
   private get difficulty() { return Math.min(1, this.sector.difficulty + this.nextStart / 160) }
 
   private fill() {

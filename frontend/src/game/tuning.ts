@@ -64,6 +64,7 @@ export const SECTORS: Sector[] = [
 // ---- run ----
 export const RUN_SECONDS = 90
 export const PRACTICE_SECONDS = 20 // first run only: no lives lost, guided hints
+export const REVIVE_LIVES = 2 // lives after a revive
 export const RAMP_START = 20 // speed stays at startSpeed until here, then ramps to maxSpeed
 
 // ---- rewards ----

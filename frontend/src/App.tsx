@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { setSoundEnabled } from './audio/sound'
 import { Starfield } from './components/Starfield'
-import { pickRoster } from './game/album'
-import { daySeed, nextStreak, today } from './game/daily'
+import { nextStreak, today } from './game/daily'
 import { settle, type RunReport } from './game/progress'
-import { makeRng } from './game/rng'
-import type { LaunchMod, RunMode, RunSetup, RunStats } from './game/run'
+import type { LaunchMod, RunSetup, RunStats } from './game/run'
+import { dailySetup, makeSetup } from './game/setup'
 import { loadSave, writeSave, type Save } from './game/save'
-import { DAILY_SECTOR, FIRST_ROSTER, ROSTER_SIZE } from './game/tuning'
 import { Hangar } from './screens/Hangar'
 import { LaunchSeq } from './screens/LaunchSeq'
 import { Observe } from './screens/Observe'
@@ -20,31 +18,6 @@ type View =
   | { screen: 'launch'; setup: RunSetup }
   | { screen: 'observe'; setup: RunSetup }
   | { screen: 'results'; setup: RunSetup; report: RunReport }
-
-const newSeed = () => (Math.random() * 2 ** 32) >>> 0
-
-function makeSetup(save: Save, sector = save.sector): RunSetup {
-  const first = !save.firstRunDone
-  const seed = newSeed()
-  const s = first ? 1 : sector
-  // Run 1 uses only clear (common) planets so a new player collects a few cards straight away
-  const roster = pickRoster(makeRng(seed ^ 0x9e3779b9), s, first ? FIRST_ROSTER : ROSTER_SIZE, (k) => !!save.album[k], first)
-  return {
-    loadout: { ...save.equipped }, sector: s, teach: first,
-    aiHints: save.runs >= 1, // AI Scientist joins from the 2nd run
-    launch: null, seed, mode: 'normal', roster,
-  }
-}
-
-/** Today's Daily Star: same seed, sector and planets for every player; only the loadout is the player's own. */
-function dailySetup(save: Save, mode: RunMode): RunSetup {
-  const day = today()
-  const seed = daySeed(day)
-  return {
-    loadout: { ...save.equipped }, sector: DAILY_SECTOR, teach: false, aiHints: save.runs >= 1, launch: null,
-    seed, mode, day, roster: pickRoster(makeRng(seed ^ 0x9e3779b9), DAILY_SECTOR, ROSTER_SIZE, () => true),
-  }
-}
 
 export default function App() {
   const [save, setSave] = useState<Save>(loadSave)

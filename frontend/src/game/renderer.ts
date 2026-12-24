@@ -114,6 +114,27 @@ function starSprite(R: number, core: string, glow: string) {
   return c
 }
 
+const FLARE_GLOW = '#fde68a'
+const COMPANION = 0.78 // size of the eclipsing star relative to the main one
+/** The eclipsing star has a contrasting colour. */
+function companion(type: [string, string, number]) {
+  const warm = type[1] === '#fb923c' || type[1] === '#ef4444' || type[1] === '#fbbf24'
+  return { warm, core: warm ? '#c7d2fe' : '#ffb08a', glow: warm ? '#6366f1' : '#dc2626' }
+}
+
+/** Builds every sprite a run needs up front, so no frame during play has to. Call after a resize. */
+export function prewarm(ctx: Ctx, w: number, h: number, g: Engine) {
+  const type = STAR_TYPES[g.seed % STAR_TYPES.length]
+  const { R } = layout(w, h, g, type[2]).star
+  const c = companion(type)
+  ctx.save()
+  ctx.globalAlpha = 0 // drawing once also uploads the sprites to the GPU
+  for (const s of [nebulaSprite(w, h, g.sector.id), starSprite(R, type[0], type[1]), starSprite(R, '#ffffff', FLARE_GLOW), starSprite(R * COMPANION, c.core, c.glow)]) {
+    ctx.drawImage(s, 0, 0, w, h)
+  }
+  ctx.restore()
+}
+
 // Parallax star layers in unit coordinates, fixed for the session.
 const LAYERS = [0, 1, 2].map((layer) => {
   let s = 9301 + layer * 49297
@@ -312,13 +333,13 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
   if (e.kind === 'planet' || e.kind === 'eclipse') {
     // In sync with the dip: first contact when the dip starts, last contact when it ends.
     const d = x / (DURATION_U / 2)
-    const rp = e.kind === 'planet' ? R * Math.min(0.42, Math.max(0.16, Math.sqrt(e.curve?.h ?? 0.3) * 0.42)) : R * 0.78
+    const rp = e.kind === 'planet' ? R * Math.min(0.42, Math.max(0.16, Math.sqrt(e.curve?.h ?? 0.3) * 0.42)) : R * COMPANION
     if (Math.abs(d) > 1.8) return
     const px = cx + d * (R + rp), py = cy + R * (e.kind === 'planet' ? 0.18 : 0.08)
     if (e.kind === 'eclipse') {
       // Companion star in a contrasting colour, dimmer than the main star
-      const warm = type[1] === '#fb923c' || type[1] === '#ef4444' || type[1] === '#fbbf24'
-      ctx.drawImage(starSprite(rp, warm ? '#c7d2fe' : '#ffb08a', warm ? '#6366f1' : '#dc2626'), px - rp * 2, py - rp * 2)
+      const { warm, core, glow } = companion(type)
+      ctx.drawImage(starSprite(rp, core, glow), px - rp * 2, py - rp * 2)
       ctx.fillStyle = warm ? 'rgba(15,15,50,0.5)' : 'rgba(60,10,10,0.55)'
       ctx.beginPath(); ctx.arc(px, py, rp, 0, Math.PI * 2); ctx.fill()
     } else {
@@ -346,7 +367,9 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
   } else if (e.kind === 'flare' && v < -0.01) {
     const k = Math.min(1, -v / 0.45)
     ctx.globalAlpha = k
-    ctx.drawImage(starSprite(R * (1 + 0.25 * k), '#ffffff', '#fde68a'), cx - R * 2 * (1 + 0.25 * k), cy - R * 2 * (1 + 0.25 * k))
+    // One sprite scaled up: asking for a new size every frame would rebuild its gradients every frame
+    const s = R * (1 + 0.25 * k)
+    ctx.drawImage(starSprite(R, '#ffffff', FLARE_GLOW), cx - s * 2, cy - s * 2, s * 4, s * 4)
     ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 2
     ctx.beginPath()
     for (let i = 0; i < 8; i++) {
