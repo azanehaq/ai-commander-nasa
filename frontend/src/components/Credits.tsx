@@ -2,7 +2,7 @@
 import { Info, X } from 'lucide-react'
 import { Modal, Panel } from './kit'
 
-export const DATA_CREDIT = 'Planet and eclipse shapes are real data from the Kepler mission, via the NASA Exoplanet Archive and MAST. ' +
+const DATA_CREDIT = 'Planet and eclipse shapes are real data from the Kepler mission, via the NASA Exoplanet Archive and MAST. ' +
   'Timing, glitches, starspots, flares and extra noise are simulated. Not affiliated with or endorsed by NASA.'
 
 export function CreditLine({ className = '' }: { className?: string }) {

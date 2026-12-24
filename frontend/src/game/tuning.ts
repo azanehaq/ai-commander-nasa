@@ -77,7 +77,7 @@ export const STAR_ACCURACY = 0.8
 export const STAR_COMBO = 10
 
 // ---- AI Scientist ----
-export const AI_THRESHOLD = 0.4 // same decision threshold the CNN was validated with (backend cnn_config_1000.json)
+export const AI_THRESHOLD = 0.4 // same decision threshold the CNN was validated with (see tools/export_curves.py)
 export const AI_HINT_CHANCE = 0.4 // share of eligible events (real Kepler curves only) that get a hint
 export const AI_OUTSMART_POINTS = 200
 export const AI_OUTSMART_COINS = 5

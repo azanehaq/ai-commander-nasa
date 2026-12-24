@@ -1,6 +1,5 @@
-// Small UI pieces shared by old and new screens. No game store, no network.
+// Small UI pieces shared by the screens.
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { sfx } from '../audio/sound'
 
@@ -29,12 +28,6 @@ export function Button({ variant = 'primary', className = '', children, onClick,
 
 export function Panel({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
   return <div id={id} className={`glass rounded-2xl ${className}`}>{children}</div>
-}
-
-export function StatusIcon({ status, className = 'h-5 w-5' }: { status: 'pass' | 'warn' | 'fail'; className?: string }) {
-  if (status === 'pass') return <CheckCircle2 className={`${className} shrink-0 text-emerald-400`} aria-label="Passed" />
-  if (status === 'warn') return <AlertTriangle className={`${className} shrink-0 text-amber-400`} aria-label="Warning" />
-  return <XCircle className={`${className} shrink-0 text-rose-400`} aria-label="Problem" />
 }
 
 /** Accessible dialog: scrolls on short screens, respects safe areas, closes with Escape. */

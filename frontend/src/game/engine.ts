@@ -7,7 +7,7 @@ import {
   SLOW_FACTOR, type Sector,
 } from './tuning'
 
-export const PERFECT = 0.08 // seconds either side of the dip centre
+const PERFECT = 0.08 // seconds either side of the dip centre
 export const GOOD = 0.2
 const NEAR = 0.38 // outside GOOD but this close = "too early / too late": breaks combo, costs no life
 const HITS_PER_MULTIPLIER = 4
@@ -16,8 +16,8 @@ const MAX_MULTIPLIER = 5
 export type Sound = 'perfect' | 'good' | 'miss' | 'wrong' | 'over' | 'complete' | 'slow' | 'bonus' | 'whoosh'
 /** Extra detail for a sound: the combo count for hits, the trap kind (or 'none') for wrong taps. */
 export type SoundDetail = number | Kind | 'none' | undefined
-export interface Hit { at: number; perfect: boolean; name: string | null }
-export interface Popup { text: string; sub?: string; tone: 'good' | 'bad' | 'info' | 'ai'; at: number }
+interface Hit { at: number; perfect: boolean; name: string | null }
+interface Popup { text: string; sub?: string; tone: 'good' | 'bad' | 'info' | 'ai'; at: number }
 
 export interface RunConfig {
   seed: number

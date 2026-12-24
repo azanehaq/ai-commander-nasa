@@ -32,17 +32,12 @@ yarn-error.log*
 secrets.*
 credentials*.json
 
-# ---------- Runtime files ----------
-.backend-port
+# ---------- Build output ----------
+release/
 *.log
 
-# ---------- Large / raw datasets (not needed: the game ships processed signals) ----------
-# The required files backend/data/*.npz and backend/models/* ARE tracked (~2.5 MB total).
-backend/data/raw/
-*.fits
-*.fits.gz
-*.h5
-*.ckpt
+# ---------- Only from the space-apps-2026 tag, for tools/export_curves.py ----------
+/backend/
 
 # ---------- OS / editors ----------
 .DS_Store

@@ -1,6 +1,8 @@
 """TRANSIT offline export: pick ~100 real Kepler dip shapes, score them with the CNN, add catalog facts.
 
-Run from the repo root (needs the old backend venv: numpy, keras, Pillow):
+Needs the model, data and code of the original game, kept in the tag space-apps-2026:
+    git restore --source=space-apps-2026 -- backend
+Run from the repo root (Python 3.12 venv with backend/requirements.txt and Pillow):
     backend/.venv/Scripts/python tools/export_curves.py
 
 Writes  frontend/src/data/curves.json   (shipped with the game)

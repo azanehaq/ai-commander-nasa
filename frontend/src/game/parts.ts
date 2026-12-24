@@ -1,5 +1,4 @@
-// Static parts catalog and loadout checks. Ported from backend/app/engine.py (COMPONENTS, evaluate_design)
-// and simplified to two constraints: mass vs rocket capacity, and power demand vs solar generation.
+// Static parts catalog and loadout checks, simplified from the original game to two constraints: mass vs rocket capacity, and power demand vs solar generation.
 // Tiers 0-2 keep the old part names; tier 3 is new. Numbers live in tuning.ts.
 import {
   BUS, COIN_MUL, LIVES, LOOK_AHEAD, MASS, MAX_SECTOR, NOISE_MUL, POWER, PRICES, ROCKET_CAPACITY,
@@ -10,7 +9,7 @@ export type Loadout = Record<Slot, number>
 
 type Four = [string, string, string, string]
 /** tiers: full names; short: max ~14 characters, for the 2-column phone cards. */
-export interface SlotInfo { label: string; does: string; tiers: Four; short: Four }
+interface SlotInfo { label: string; does: string; tiers: Four; short: Four }
 
 export const SLOT_INFO: Record<Slot, SlotInfo> = {
   telescope: { label: 'Telescope', does: 'See dips coming sooner',
@@ -55,8 +54,8 @@ export function partStats(slot: Slot, tier: number): { mass?: number; power?: nu
   return { mass: MASS[slot][tier], power: POWER[slot][tier] }
 }
 
-export interface Check { id: 'mass' | 'power'; label: string; ok: boolean; detail: string; reason: string }
-export interface Evaluation { mass: number; capacity: number; demand: number; generation: number; checks: Check[]; ready: boolean; reason: string | null }
+interface Check { id: 'mass' | 'power'; label: string; ok: boolean; detail: string; reason: string }
+interface Evaluation { mass: number; capacity: number; demand: number; generation: number; checks: Check[]; ready: boolean; reason: string | null }
 
 export function evaluate(l: Loadout): Evaluation {
   const mass = BUS.mass + MASS.telescope[l.telescope] + MASS.camera[l.camera] + MASS.solar[l.solar] + MASS.antenna[l.antenna]
@@ -72,17 +71,3 @@ export function evaluate(l: Loadout): Evaluation {
   const failed = checks.find((c) => !c.ok)
   return { mass, capacity, demand, generation, checks, ready: !failed, reason: failed?.reason ?? null }
 }
-
-/** Ids understood by the old SpacecraftPreview / launch art. */
-export function previewDesign(l: Loadout) {
-  const pick = <T,>(list: T[], tier: number) => list[Math.min(list.length - 1, tier)]
-  return {
-    telescope: pick(['tel_small', 'tel_medium', 'tel_large'], l.telescope),
-    instrument: pick(['ins_basic', 'ins_wide', 'ins_precision'], l.camera),
-    solar: pick(['sol_small', 'sol_medium', 'sol_large'], l.solar),
-    antenna: pick(['ant_low', 'ant_high', 'ant_ka'], l.antenna),
-    launch: pick(['lv_light', 'lv_medium', 'lv_heavy'], l.rocket),
-    orbit: pick(['leo', 'trailing', 'l2'], l.orbit),
-  }
-}
-

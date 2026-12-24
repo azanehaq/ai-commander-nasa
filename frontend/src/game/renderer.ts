@@ -34,7 +34,7 @@ const STAR_TYPES: [string, string, number][] = [
 const COMBO_COLOR = ['', '', '', '#22d3ee', '#a78bfa', '#fbbf24']
 
 type Ctx = CanvasRenderingContext2D
-export interface DrawOpts { paused: boolean; shake: boolean }
+interface DrawOpts { paused: boolean; shake: boolean }
 
 interface Layout {
   fs: number; x0: number; scanX: number; ppu: number; H: number; base: number

@@ -27,7 +27,7 @@ export function CardFront({ p, isNew, big }: { p: Planet; isNew?: boolean; big?:
   )
 }
 
-export function CardBack({ p }: { p: Planet }) {
+function CardBack({ p }: { p: Planet }) {
   const r = RARITY_STYLE[p.rarity]
   const row = (k: string, v: string) => <div className="flex justify-between gap-2 border-b border-white/5 py-1"><span className="text-slate-400">{k}</span><span className="font-semibold text-white tabular-nums">{v}</span></div>
   return (

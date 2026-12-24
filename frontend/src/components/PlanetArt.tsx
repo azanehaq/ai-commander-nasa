@@ -6,7 +6,7 @@ import type { Planet } from '../game/album'
 /** Cool to hot: teal, sand, orange, red. Stops are in kelvin. */
 const STOPS: [number, [number, number, number]][] = [[500, [94, 196, 214]], [800, [214, 190, 140]], [1100, [232, 140, 74]], [1400, [214, 76, 52]], [1700, [255, 110, 40]]]
 
-export function tempColor(teq: number) {
+function tempColor(teq: number) {
   let i = 0
   while (i < STOPS.length - 2 && teq > STOPS[i + 1][0]) i++
   const [t0, a] = STOPS[i], [t1, b] = STOPS[i + 1]
@@ -16,7 +16,7 @@ export function tempColor(teq: number) {
 }
 
 /** Disc radius in a 100x100 box: grows with the square root of the real radius, so small worlds stay visible. */
-export const artRadius = (earthRadii: number) => 12 + 30 * Math.min(1, Math.sqrt(earthRadii / 14))
+const artRadius = (earthRadii: number) => 12 + 30 * Math.min(1, Math.sqrt(earthRadii / 14))
 
 export function PlanetArt({ planet, className = '', locked = false }: { planet: Planet; className?: string; locked?: boolean }) {
   const id = useId().replace(/:/g, '')

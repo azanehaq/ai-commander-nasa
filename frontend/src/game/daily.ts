@@ -9,10 +9,10 @@ function devOffset(): number {
   try { return Number(localStorage.getItem('ph-dev-day-offset') ?? 0) || 0 } catch { return 0 }
 }
 
-export const now = () => Date.now() + devOffset() * DAY_MS
-export const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10) // YYYY-MM-DD in UTC
+const now = () => Date.now() + devOffset() * DAY_MS
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10) // YYYY-MM-DD in UTC
 export const today = () => dayOf(now())
-export const prevDay = (day: string) => dayOf(Date.parse(`${day}T00:00:00Z`) - DAY_MS)
+const prevDay = (day: string) => dayOf(Date.parse(`${day}T00:00:00Z`) - DAY_MS)
 export const msToNextDay = () => DAY_MS - (now() % DAY_MS)
 
 export function daySeed(day: string): number {
