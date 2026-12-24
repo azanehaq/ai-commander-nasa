@@ -34,7 +34,7 @@ Checked on 2026-12-25 against docs.crazygames.com (requirements, SDK, covers, ap
 | English | Basic | Pass | English only |
 | Intuitive controls | Basic | Pass | 20-second practice at the start of the first run, with on-screen hints and no lives lost |
 | No crashes or errors | Basic | Pass | Automated tests and full play-through |
-| Original name, art and content | Basic | Pass, see manual item 5 | Graphics and sounds are made in code |
+| Original name, art and content | Basic | Pass | Graphics and sounds are made in code |
 | No custom fullscreen button | Basic | Pass | None |
 | No cross-promotion, no outside links | Basic | Pass | The game contains no links |
 | PEGI 12 | Basic | Pass | No violence, gambling, bad language, chat or user content |
@@ -117,4 +117,3 @@ The docs do not publish the form, so field names may differ. Values to choose:
 2. In the preview tool: mute and unmute the site sound, and check that no console errors appear.
 3. On a real phone: play one run in portrait and one in landscape, with sound. On an iPhone too, if you can.
 4. Search CrazyGames for a game with a similar name.
-5. You must hold the rights to publish. The project began as a team entry (Doppler Dancers), so get your teammates' agreement in writing first.

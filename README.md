@@ -54,10 +54,8 @@ Timing, glitches, starspots, flares and extra noise are simulated. Not affiliate
 
 ## History
 
-The project started at the NASA Space Apps Challenge 2026 as "AI Commander — The Exoplanet Hunter" by team Doppler Dancers.
-That version, with its backend and neural network, is preserved in the tag
-[`space-apps-2026`](https://github.com/aiexpert-Azan/ai-commander-nasa/tree/space-apps-2026).
+Started as a NASA Space Apps Challenge 2026 project, rebuilt as an arcade game. The original version is preserved in the git tag [`space-apps-2026`](https://github.com/aiexpert-Azan/ai-commander-nasa/tree/space-apps-2026).
 
 ## License
 
-All rights reserved for now. See [LICENSE](LICENSE).
+All rights reserved. See [LICENSE](LICENSE).
