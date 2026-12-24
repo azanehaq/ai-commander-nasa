@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { liveStreak, msToNextDay, playedToday } from '../game/daily'
 import type { Save } from '../game/save'
 import { DAILY_COMPLETE_COINS, DAILY_STREAK_CAP, DAILY_STREAK_COINS, DAILY_THREE_STAR_COINS } from '../game/tuning'
+import { useCommander } from './Commander'
 import { Button, Panel } from './kit'
 
 const clock = (ms: number) => {
@@ -17,6 +18,7 @@ export function DailyCard({ save, disabled, onPlay, className = '' }: { save: Sa
     const t = setInterval(() => setLeft(msToNextDay()), 1000)
     return () => clearInterval(t)
   }, [])
+  const me = useCommander(save)
   const done = playedToday(save.daily)
   const streak = liveStreak(save.daily)
   const nextDays = Math.min(DAILY_STREAK_CAP, done ? streak : streak + 1)
@@ -28,7 +30,7 @@ export function DailyCard({ save, disabled, onPlay, className = '' }: { save: Sa
         <div className="min-w-0 flex-1">
           <div className="font-display text-sm font-bold text-white">DAILY STAR</div>
           <div className="truncate text-xs text-slate-400">
-            {done ? <>Today: {save.daily.lastScore.toLocaleString()} pts · {'★'.repeat(save.daily.lastStars)}{'☆'.repeat(3 - save.daily.lastStars)}</>
+            {done ? <>{me.name}: {save.daily.lastScore.toLocaleString()} pts · {'★'.repeat(save.daily.lastStars)}{'☆'.repeat(3 - save.daily.lastStars)}</>
               : <>+{bonus} coins · 3★ +{DAILY_THREE_STAR_COINS} · same star for everyone</>}
           </div>
         </div>

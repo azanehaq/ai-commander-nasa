@@ -17,6 +17,7 @@ function fakeSdk(over: object = {}) {
       settings: { muteAudio: false }, addSettingsChangeListener: () => {},
       gameplayStart: log('start'), gameplayStop: log('stop'), loadingStart: log('loadStart'), loadingStop: log('loadStop'), happytime: log('happy'),
     },
+    user: { isUserAccountAvailable: true, getUser: async () => null, showAuthPrompt: async () => ({ username: 'Late.User', profilePictureUrl: '' }), addAuthListener: () => {} },
     data: { getItem: (k: string) => cloud.get(k) ?? null, setItem: (k: string, v: string) => { cloud.set(k, v) } },
     ...over,
   }
@@ -59,7 +60,7 @@ describe('without a working SDK', () => {
     ['script blocked', 'blocked'],
     ['init rejects', fakeSdk({ init: async () => boom() })],
     ['disabled environment', fakeSdk({ environment: 'disabled' })],
-    ['every module throws', Object.defineProperties({ environment: 'crazygames', init: async () => {} }, { ad: { get: boom }, game: { get: boom }, data: { get: boom } })],
+    ['every module throws', Object.defineProperties({ environment: 'crazygames', init: async () => {} }, { ad: { get: boom }, game: { get: boom }, data: { get: boom }, user: { get: boom } })],
   ]
   for (const [name, sdk] of broken) {
     it(`falls back quietly: ${name}`, async () => {
@@ -95,6 +96,38 @@ describe('events', () => {
     expect(p.isPlatformMuted()).toBe(true)
     tell({ muteAudio: false })
     expect(p.isPlatformMuted()).toBe(false)
+  })
+})
+
+describe('identity', () => {
+  const ada = { username: 'Ada_L', profilePictureUrl: 'https://images.crazygames.com/a.png' }
+  it('uses the logged-in account', async () => {
+    const { p } = await boot(fakeSdk({ user: { isUserAccountAvailable: true, getUser: async () => ada, addAuthListener: () => {} } }))
+    await Promise.resolve()
+    expect(p.hasAccounts()).toBe(true)
+    expect(p.platformUser()).toEqual(ada)
+  })
+  it('lets guests play, and picks up a later login', async () => {
+    let tell: (u: object) => void = () => {}
+    const user = { ...fakeSdk().user, addAuthListener: (fn: typeof tell) => { tell = fn } }
+    const { p } = await boot(fakeSdk({ user }))
+    expect([p.hasAccounts(), p.platformUser()]).toEqual([true, null])
+    tell(ada)
+    expect(p.platformUser()).toEqual(ada)
+  })
+  it('logs in on request, and survives a cancelled login', async () => {
+    const { p } = await boot(fakeSdk())
+    await p.login()
+    expect(p.platformUser()?.username).toBe('Late.User')
+    const b = await boot(fakeSdk({ user: { ...fakeSdk().user, showAuthPrompt: async () => { throw { code: 'userCancelled' } } } }))
+    await b.p.login()
+    expect(b.p.platformUser()).toBeNull()
+  })
+  it('has no accounts on embedding sites or without the SDK', async () => {
+    const never = () => { throw new Error('must not be called') }
+    const { p } = await boot(fakeSdk({ user: { isUserAccountAvailable: false, getUser: never, addAuthListener: never } }))
+    expect(p.hasAccounts()).toBe(false)
+    expect((await boot('blocked')).p.hasAccounts()).toBe(false)
   })
 })
 

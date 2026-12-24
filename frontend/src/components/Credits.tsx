@@ -1,5 +1,7 @@
 // Factual data-source credit. The game's name and branding stay agency-free; naming the data source is required.
 import { Info, X } from 'lucide-react'
+import type { Save } from '../game/save'
+import { NameSetting } from './Commander'
 import { Modal, Panel } from './kit'
 
 const DATA_CREDIT = 'Planet and eclipse shapes are real data from the Kepler mission, via the NASA Exoplanet Archive and MAST. ' +
@@ -9,7 +11,10 @@ export function CreditLine({ className = '' }: { className?: string }) {
   return <p className={`mx-auto max-w-[56ch] text-center text-[11px] leading-snug text-slate-500 ${className}`}>{DATA_CREDIT}</p>
 }
 
-export function CreditsPanel({ open, onClose, shake, onToggleShake }: { open: boolean; onClose: () => void; shake: boolean; onToggleShake: () => void }) {
+export function CreditsPanel({ open, onClose, save, onRename, onToggleShake }: {
+  open: boolean; onClose: () => void; save: Save; onRename: (name: string) => void; onToggleShake: () => void
+}) {
+  const { shake } = save.settings
   return (
     <Modal open={open} onClose={onClose} label="Credits">
       <Panel className="p-5">
@@ -17,6 +22,7 @@ export function CreditsPanel({ open, onClose, shake, onToggleShake }: { open: bo
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white"><Info className="h-5 w-5 text-cyan-300" />Settings & credits</h2>
           <button aria-label="Close" onClick={onClose} className="-mr-2 -mt-2 flex h-11 w-11 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10"><X className="h-5 w-5" /></button>
         </div>
+        <NameSetting save={save} onRename={onRename} />
         <button role="switch" aria-checked={shake} onClick={onToggleShake}
           className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl bg-space-800/70 px-4 text-sm text-slate-200">
           Screen shake on wrong taps <span className={`font-bold ${shake ? 'text-emerald-300' : 'text-slate-400'}`}>{shake ? 'ON' : 'OFF'}</span>

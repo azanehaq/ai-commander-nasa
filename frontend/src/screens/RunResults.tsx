@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Award, BookOpen, Clapperboard, Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sfx } from '../audio/sound'
+import { Avatar, useCommander } from '../components/Commander'
 import { CreditLine } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
 import { LevelPanel } from '../components/Level'
@@ -9,6 +10,7 @@ import { CardFront } from '../components/PlanetCard'
 import { Sparkle } from '../components/Sparkle'
 import { BY_KOI, PLANETS } from '../game/album'
 import type { RunReport } from '../game/progress'
+import type { Save } from '../game/save'
 
 const STAR_LABELS = ['Survived', 'Accuracy 80%+', 'Combo 10+']
 const STAR_DELAY = 0.45 // seconds between stars
@@ -34,8 +36,8 @@ function useCountUp(target: number, delay: number, reduce: boolean) {
   return n
 }
 
-export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
-  report: RunReport; coins: number; onUpgrade: () => void; onAgain: () => void
+export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
+  report: RunReport; save: Save; onUpgrade: () => void; onAgain: () => void
   /** Rewarded ad that doubles the coins; missing when no ad can be offered. Resolves true if the coins were paid. */
   onDouble?: () => Promise<boolean>
 }) {
@@ -47,6 +49,7 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
     if (paid) sfx.sparkle()
   }
   const { stats, reward } = report
+  const me = useCommander(save)
   const reduce = !!useReducedMotion()
   const shown = useCountUp(reward.coins, COUNT_START, reduce)
   // One sound per earned star, in step with their animation
@@ -67,6 +70,7 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
   return (
     <main className="safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
       <div className="text-center">
+        <div className="mb-1 flex items-center justify-center gap-2 font-display text-sm font-bold text-cyan-200"><Avatar src={me.avatar} className="h-7 w-7" /><span className="truncate">{me.name}</span></div>
         <div className="hud-label">{report.mode === 'normal' ? `Sector ${report.sector}` : report.mode === 'daily' ? `Daily Star · streak ${report.streak}` : 'Daily Star practice · no rewards'}</div>
         <h1 className="font-display text-2xl font-black text-white">{stats.survived ? 'RUN COMPLETE' : 'OUT OF BATTERY'}</h1>
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-1 font-display text-6xl font-black text-white glow-text tabular-nums">
@@ -116,7 +120,7 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
           </Button>
         )}
         {double === 'none' && <p className="mt-3 text-center text-xs text-slate-400" role="status">No ad available right now.</p>}
-        <div className="mt-2 border-t border-white/10 pt-2 text-right text-xs text-slate-400">Total: {coins} coins</div>
+        <div className="mt-2 border-t border-white/10 pt-2 text-right text-xs text-slate-400">Total: {save.coins} coins</div>
       </Panel>}
 
       {report.newCards.length > 0 && (

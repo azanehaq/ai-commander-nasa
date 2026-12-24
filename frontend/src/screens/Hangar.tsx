@@ -199,7 +199,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
           {launchButton}
         </div>
       </div>
-      <CreditsPanel open={credits} onClose={() => setCredits(false)} shake={save.settings.shake} onToggleShake={onToggleShake} />
+      <CreditsPanel open={credits} onClose={() => setCredits(false)} save={save} onRename={(name) => onChange({ ...save, name, nameAsked: true }, true)} onToggleShake={onToggleShake} />
     </main>
   )
 }

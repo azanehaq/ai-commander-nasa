@@ -20,7 +20,14 @@ interface Sdk {
     gameplayStart(): void; gameplayStop(): void; loadingStart(): void; loadingStop(): void; happytime(): void
   }
   readonly data: DataStore
+  readonly user: {
+    readonly isUserAccountAvailable: boolean
+    getUser(): Promise<PlatformUser | null>
+    showAuthPrompt(): Promise<PlatformUser | null>
+    addAuthListener(fn: (u?: PlatformUser | null) => void): void
+  }
 }
+export interface PlatformUser { username: string; profilePictureUrl: string }
 
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'
 const SCRIPT_TIMEOUT_MS = 6000
@@ -34,6 +41,8 @@ let ads: 'unknown' | 'on' | 'off' = 'unknown'
 let busy = false
 let playing = false
 let platformMuted = false
+let accounts = false // CrazyGames accounts work here (not the case on sites that embed the game)
+let user: PlatformUser | null = null
 let lastRewardedAt = -Infinity
 const watchers = new Set<() => void>()
 const changed = () => watchers.forEach((fn) => fn())
@@ -86,6 +95,12 @@ export async function initPlatform() {
     changed()
   }
   safe((s) => { applySettings(s.game.settings); s.game.addSettingsChangeListener(applySettings) })
+  safe((s) => {
+    if (!s.user.isUserAccountAvailable) return
+    accounts = true
+    s.user.addAuthListener((u) => setUser(u ?? null))
+    s.user.getUser().then(setUser, () => {}) // not awaited: the name may appear a moment later, the game does not wait
+  })
   safe((s) => { s.ad.hasAdblock().then((yes) => { if (yes) ads = 'off' }, () => {}) })
 }
 
@@ -99,6 +114,12 @@ export function setGameplay(on: boolean) {
   safe((s) => (on ? s.game.gameplayStart() : s.game.gameplayStop()))
 }
 
+const setUser = (u: PlatformUser | null) => { user = u?.username ? u : null; changed() }
+/** Opens the CrazyGames login. Only ever call this from a button the player pressed. */
+export async function login() {
+  try { setUser(await sdk!.user.showAuthPrompt()) } catch { /* cancelled, or already open */ }
+}
+
 /** The player's cloud save, or null when there is none. It may still throw (module off, size limit). */
 export const cloudStore = (): DataStore | null => {
   try { return sdk?.data ?? null } catch { return null }
@@ -107,6 +128,8 @@ export const cloudStore = (): DataStore | null => {
 // ---- state for React (useSyncExternalStore) ----
 export const watchPlatform = (fn: () => void) => { watchers.add(fn); return () => { watchers.delete(fn) } }
 export const isAdBusy = () => busy
+export const hasAccounts = () => accounts
+export const platformUser = () => user
 export const isPlatformMuted = () => platformMuted
 
 // ---- ads ----

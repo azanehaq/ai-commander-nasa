@@ -35,15 +35,17 @@ export function Modal({ open, onClose, children, label, maxWidth = 'max-w-lg' }:
   open: boolean; onClose?: () => void; children: ReactNode; label: string; maxWidth?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose) // so a new onClose on re-render does not run the focus effect again (it would steal focus from inputs)
+  closeRef.current = onClose
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && onClose) onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current?.() }
     window.addEventListener('keydown', onKey)
     const t = setTimeout(() => ref.current?.querySelector<HTMLElement>('[data-autofocus], button')?.focus(), 50)
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(t); document.body.style.overflow = ''; prev?.focus?.() }
-  }, [open, onClose])
+  }, [open])
   return (
     <AnimatePresence>
       {open && (
