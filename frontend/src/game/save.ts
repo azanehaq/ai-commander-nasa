@@ -3,7 +3,7 @@ import { cloudStore } from '../platform/crazygames'
 import { STARTER, type Loadout } from './parts'
 import { MAX_SECTOR, PRICES, RANKS, SLOTS, type Slot } from './tuning'
 
-export const SAVE_KEY = 'ai-commander-planet-hunter'
+const SAVE_KEY = 'ai-commander-planet-hunter'
 const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
 export const SAVE_VERSION = 2
 
@@ -44,7 +44,7 @@ export function freshSave(): Save {
 }
 
 /** Upgrades any older or partial save to the current shape. Unknown/broken data falls back to defaults. */
-export function migrate(raw: unknown): Save {
+function migrate(raw: unknown): Save {
   const s = freshSave()
   if (!raw || typeof raw !== 'object') return s
   const r = raw as Partial<Save>

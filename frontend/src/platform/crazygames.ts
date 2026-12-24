@@ -5,7 +5,7 @@ import { setMuted } from '../audio/sound'
 type AdType = 'midgame' | 'rewarded'
 interface AdError { code?: string; message?: string }
 interface Settings { muteAudio?: boolean }
-export interface DataStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
+interface DataStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 /** The parts of the SDK this game uses. Full types: https://sdk.crazygames.com/crazygames-sdk-v3.d.ts */
 interface Sdk {
   init(): Promise<void>

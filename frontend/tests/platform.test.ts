@@ -50,7 +50,7 @@ const boom = () => { throw new Error('sdk broken') }
 
 describe('without a working SDK', () => {
   it('does not even load the script outside CrazyGames', async () => {
-    const { p, scripts } = await boot(fakeSdk(), 'ai-commander-nasa.vercel.app')
+    const { p, scripts } = await boot(fakeSdk(), 'planet-hunter.example')
     expect(scripts()).toBe(0)
     expect(await p.showAd('midgame')).toBe(false)
     expect(p.canOfferRewarded(0)).toBe(false)
