@@ -56,7 +56,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
   )
 
   return (
-    <main className="safe-x mx-auto w-full max-w-6xl pb-44 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:pb-10">
+    <main className="safe-x mx-auto w-full max-w-6xl pb-44 pt-[calc(0.75rem+var(--safe-area-inset-top,env(safe-area-inset-top)))] lg:pb-10">
       {/* Header */}
       <header className="mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
       </div>
 
       {/* Phones: one big launch button */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cyan-300/15 bg-space-950/95 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cyan-300/15 bg-space-950/95 pb-[max(0.6rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] pt-2 backdrop-blur-md lg:hidden">
         <div className="safe-x mx-auto max-w-3xl">
           {reason && <p className="mb-1.5 text-center text-xs leading-snug text-rose-300">{reason}</p>}
           {launchButton}

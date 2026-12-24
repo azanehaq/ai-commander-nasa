@@ -8,7 +8,7 @@ import { nextStreak, today } from './game/daily'
 import { settle, type RunReport } from './game/progress'
 import type { LaunchMod, RunSetup, RunStats } from './game/run'
 import { dailySetup, makeSetup } from './game/setup'
-import { loadSave, writeSave, type Save } from './game/save'
+import { loadSave, spend, writeSave, type Save } from './game/save'
 import { REWARDED_GAP_SECONDS } from './game/tuning'
 import { canOfferRewarded, happytime, hasAccounts, isAdBusy, isPlatformMuted, showAd, watchPlatform } from './platform/crazygames'
 import { Hangar } from './screens/Hangar'
@@ -68,12 +68,17 @@ export default function App() {
 
   const launched = (setup: RunSetup, mod: LaunchMod) => setView({ screen: 'observe', setup: { ...setup, launch: mod } })
 
-  const finished = (setup: RunSetup, stats: RunStats, reviveOffered: boolean) => {
-    const { save: next, report } = settle(save, setup, stats, today())
+  const finished = (setup: RunSetup, stats: RunStats, adOffered: boolean) => {
+    const { save: next, report } = settle(saveRef.current, setup, stats, today())
     update(next, true)
-    breakAd.current = !reviveOffered // the platform allows a revive offer or a midgame ad between two runs, not both
+    breakAd.current = !adOffered // the platform allows a revive ad offer or a midgame ad between two runs, not both
     if (report.rankUp || report.milestone || (report.reward.stars === 3 && setup.mode !== 'practice')) happytime()
     setView({ screen: 'results', setup, report, canDouble: report.reward.coins > 0 && canOfferRewarded(REWARDED_GAP_SECONDS) })
+  }
+  const payCoins = (coins: number) => {
+    const next = spend(saveRef.current, coins)
+    if (next) update(next, true)
+    return !!next
   }
   /** Rewarded ad: pays the run's coins a second time. No reward unless the ad was watched to the end. */
   const doubleCoins = async (report: RunReport) => {
@@ -96,7 +101,8 @@ export default function App() {
       return <><Starfield /><LaunchSeq key={view.setup.seed + view.setup.mode} loadout={view.setup.loadout} paint={save.paint} seed={view.setup.seed}
         allowEvent={!view.setup.teach && view.setup.mode === 'normal'} onDone={(mod) => launched(view.setup, mod)} /></>
     case 'observe':
-      return <Observe setup={view.setup} sound={save.settings.sound && !muted} shake={save.settings.shake} onToggleSound={toggleSound} onDone={(stats, reviveOffered) => finished(view.setup, stats, reviveOffered)} />
+      return <Observe setup={view.setup} sound={save.settings.sound && !muted} shake={save.settings.shake} onToggleSound={toggleSound}
+        coins={save.coins} onSpend={payCoins} onDone={(stats, adOffered) => finished(view.setup, stats, adOffered)} />
     case 'results':
       return <><Starfield /><RunResults report={view.report} save={save} onDouble={view.canDouble ? () => doubleCoins(view.report) : undefined}
         onUpgrade={() => askName(() => setView({ screen: 'hangar' }))}

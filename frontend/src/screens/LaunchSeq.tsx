@@ -46,7 +46,7 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, onDone }: {
 
   useEffect(() => {
     if (step === -1) {
-      if (count > 0) { sfx.beep(); const t = setTimeout(() => setCount((c) => c - 1), reduce ? 300 : COUNT_MS); return () => clearTimeout(t) }
+      if (count > 0) { sfx.beep(); const t = setTimeout(() => setCount((c) => c - 1), COUNT_MS); return () => clearTimeout(t) }
       sfx.launch(); setStep(0); return
     }
     if (plan && step === plan.at && event === null) { sfx.error(); setEvent('live'); return }
@@ -75,7 +75,7 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, onDone }: {
   const inSpace = step >= 2
   const ev = plan ? EVENTS[plan.kind] : null
   return (
-    <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-3 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+    <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-3 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))] pt-[var(--safe-area-inset-top,env(safe-area-inset-top))]"
       onPointerDown={(e) => { if (e.isPrimary) onTap() }}>
       <motion.div className="w-full max-w-2xl" animate={step === 0 && !reduce ? { x: [0, -6, 6, -5, 5, -3, 3, 0], y: [0, 2, -2, 2, -1, 1, 0, 0] } : { x: 0, y: 0 }}
         transition={{ duration: 0.6 }}>
@@ -110,13 +110,15 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, onDone }: {
             </motion.div>
           )}
         </AnimatePresence>
-        {/* Countdown: above the rocket (left of it on short landscape screens) */}
+        {/* Countdown: beside the rocket, never on it. Solid from the first frame (a fade-in ate most of its 0.6 s). */}
         {step === -1 && (
-                <motion.div key={count} initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                  className="absolute inset-x-0 top-[3.5rem] text-center font-display text-7xl font-black leading-none text-white glow-text sm:text-8xl [@media(max-height:500px)]:right-auto [@media(max-height:500px)]:left-8 [@media(max-height:500px)]:top-1/3 [@media(max-height:500px)]:text-6xl" aria-live="assertive">
-                  {count > 0 ? count : 'GO'}
-                </motion.div>
-              )}
+          <div className="absolute left-1/4 top-[46%] z-10 -translate-x-1/2 -translate-y-1/2" aria-live="assertive">
+            <motion.div key={count} initial={reduce ? false : { scale: 1.3 }} animate={{ scale: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-amber-300 bg-space-950 font-display text-6xl font-black leading-none text-white sm:h-36 sm:w-36 sm:text-7xl">
+              {count > 0 ? count : 'GO'}
+            </motion.div>
+          </div>
+        )}
 
         <div className="absolute inset-x-3 top-3 z-10 flex justify-center" aria-live="polite">
           <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-sm font-semibold text-cyan-100 backdrop-blur">

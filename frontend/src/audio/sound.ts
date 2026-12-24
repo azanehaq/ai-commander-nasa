@@ -40,7 +40,7 @@ function ac(): AudioContext | null {
   try {
     if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
     if (!master) { master = ctx.createGain(); master.connect(ctx.destination); noiseSource(ctx) } // builds the noise now, not mid-run
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (ctx.state !== 'running') void ctx.resume() // 'suspended', or 'interrupted' on iOS after a call or app switch
     return ctx
   } catch {
     return null

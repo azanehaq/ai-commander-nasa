@@ -8,10 +8,10 @@ import { evaluate } from '../src/game/parts'
 import { settle } from '../src/game/progress'
 import { makeRng } from '../src/game/rng'
 import { runConfig, type RunSetup, type RunStats } from '../src/game/run'
-import { buy, freshSave, type Save } from '../src/game/save'
+import { buy, freshSave, spend, type Save } from '../src/game/save'
 import { dailySetup, makeSetup } from '../src/game/setup'
 import type { Curve, SignalEvent } from '../src/game/signal'
-import { MAX_SECTOR, OLD_RANK_SCORES, PRICES, RANK_REWARD, SLOTS } from '../src/game/tuning'
+import { MAX_SECTOR, OLD_RANK_SCORES, PRICES, RANK_REWARD, REVIVE_COINS, REVIVE_LIVES, SECTORS, SLOTS } from '../src/game/tuning'
 
 /** error: timing spread in seconds. skip: share of planets not tapped. fooled: share of traps tapped. */
 interface Skill { name: string; error: number; skip: number; fooled: number }
@@ -112,5 +112,25 @@ describe('progression', () => {
   })
   it('levels do not replace runs as the way to pay for the shop', () => {
     for (const name of ['Casual', 'Skilled']) expect(at(name, 20, 'levelCoins')).toBeLessThan(at(name, 20, 'earned') * 0.3)
+  })
+})
+
+describe('revive for coins', () => {
+  it('has a price for every sector, dearer in harder ones', () => {
+    expect(REVIVE_COINS).toHaveLength(SECTORS.length)
+    for (let i = 1; i < REVIVE_COINS.length; i++) expect(REVIVE_COINS[i]).toBeGreaterThan(REVIVE_COINS[i - 1])
+  })
+  it('takes exactly the price, and nothing if there is not enough', () => {
+    const s = { ...freshSave(), coins: REVIVE_COINS[0] }
+    expect(spend(s, REVIVE_COINS[0])?.coins).toBe(0)
+    expect(spend({ ...s, coins: REVIVE_COINS[0] - 1 }, REVIVE_COINS[0])).toBeNull()
+  })
+  it('continues a lost run only', () => {
+    const g = new Engine(curves as Curve[], runConfig({ ...makeSetup(freshSave(), 1, 7), teach: false }))
+    expect(g.revive(REVIVE_LIVES)).toBe(false)
+    while (!g.over) { g.update(1 / 60); if (g.t < 1.2 || g.t > 3) g.tap() }
+    expect(g.over).toBe('lost')
+    expect(g.revive(REVIVE_LIVES)).toBe(true)
+    expect([g.over, g.lives]).toEqual([null, REVIVE_LIVES])
   })
 })

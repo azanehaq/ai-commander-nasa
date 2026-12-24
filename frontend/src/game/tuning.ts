@@ -65,6 +65,8 @@ export const SECTORS: Sector[] = [
 export const RUN_SECONDS = 90
 export const PRACTICE_SECONDS = 20 // first run only: no lives lost, guided hints
 export const REVIVE_LIVES = 2 // lives after a revive
+// Coins for a revive, by sector 1..5. About a third of a decent run there: worth it for a good run, not for every run.
+export const REVIVE_COINS = [30, 45, 60, 80, 110] as const
 export const RAMP_START = 20 // speed stays at startSpeed until here, then ramps to maxSpeed
 
 // ---- rewarded ads (only offered where the platform has them) ----

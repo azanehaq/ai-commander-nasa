@@ -32,7 +32,7 @@ export function Album({ save, onClose }: { save: Save; onClose: (seen: string[])
   const next = ALBUM_MILESTONES[save.milestones]
 
   return (
-    <main className="safe-x mx-auto w-full max-w-5xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))]" aria-label="Planet album">
+    <main className="safe-x mx-auto w-full max-w-5xl pb-[calc(1.5rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] pt-[calc(0.75rem+var(--safe-area-inset-top,env(safe-area-inset-top)))]" aria-label="Planet album">
       <header className="flex items-center gap-2">
         <button onClick={close} aria-label="Back to hangar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10"><ArrowLeft className="h-5 w-5" /></button>
         <div className="min-w-0 flex-1">

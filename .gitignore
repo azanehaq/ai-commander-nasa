@@ -33,7 +33,9 @@ secrets.*
 credentials*.json
 
 # ---------- Build output ----------
-release/
+release/*
+!release/store/
+release/store/*.mp4
 *.log
 
 # ---------- Only from the space-apps-2026 tag, for tools/export_curves.py ----------

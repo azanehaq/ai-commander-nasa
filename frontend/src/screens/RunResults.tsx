@@ -70,7 +70,7 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
   const practice = report.mode === 'practice'
 
   return (
-    <main className="results safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+    <main className="results safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] pt-[calc(1rem+var(--safe-area-inset-top,env(safe-area-inset-top)))]">
       <div className="results-top">
       <div className="text-center">
         <div className="mb-1 flex items-center justify-center gap-2 font-display text-sm font-bold text-cyan-200"><Avatar src={me.avatar} className="h-7 w-7" /><span className="truncate">{me.name}</span></div>

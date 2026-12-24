@@ -150,6 +150,11 @@ export function buy(s: Save, slot: Slot): Save | null {
   }
 }
 
+/** Pays for something other than a part. Returns the new save, or null if there are not enough coins. */
+export function spend(s: Save, coins: number): Save | null {
+  return s.coins < coins ? null : { ...s, coins: s.coins - coins }
+}
+
 export function equip(s: Save, slot: Slot, tier: number): Save {
   if (tier > s.owned[slot]) return s
   return { ...s, equipped: { ...s.equipped, [slot]: tier } }
