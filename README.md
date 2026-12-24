@@ -38,6 +38,8 @@ The game is fully static: no backend and no environment variables. Paths are rel
 | `frontend/src/screens/` | Hangar, launch, observe, results, album |
 | `frontend/src/platform/` | CrazyGames SDK wrapper. Does nothing outside CrazyGames |
 | `frontend/src/data/curves.json` | The real dip shapes with catalog values and AI scores |
+| `tools/store/` | Draws the store covers and records the preview videos |
+| `release/store/` | Store covers, listing text and submission checklist for CrazyGames |
 | `tools/` | `export_curves.py`, which made `curves.json`, and its contact sheet |
 
 `tools/export_curves.py` is only needed to rebuild `curves.json`. It uses the trained model, data and Python code of the
