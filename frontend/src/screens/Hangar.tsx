@@ -2,15 +2,17 @@ import { Antenna, BookOpen, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lo
 import { useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditsPanel } from '../components/Credits'
+import { CommanderStrip } from '../components/CommanderStrip'
 import { DailyCard } from '../components/DailyCard'
 import { PLANETS } from '../game/album'
 import { Album } from './Album'
 import { Button, Panel } from '../components/kit'
+import { PaintPicker } from '../components/PaintPicker'
 import { ShipPreview } from '../components/ShipPreview'
 import { Sparkle } from '../components/Sparkle'
 import { effectText, evaluate, partStats, price, SLOT_INFO } from '../game/parts'
-import { buy, equip, rankFor, type Save } from '../game/save'
-import { MAX_SECTOR, RANKS, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
+import { buy, equip, type Save } from '../game/save'
+import { MAX_SECTOR, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
 
 const ICON: Record<Slot, typeof Telescope> = { telescope: Telescope, camera: Camera, solar: Sun, antenna: Antenna, rocket: Rocket, orbit: Globe2 }
 
@@ -28,10 +30,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
   const reach = MAX_SECTOR[save.equipped.rocket]
   const sectorOk = save.sector <= reach
   const reason = ev.reason ?? (sectorOk ? null : `Sector ${save.sector} needs the ${SLOT_INFO.rocket.tiers[MAX_SECTOR.findIndex((m) => m >= save.sector)]} equipped.`)
-  const rank = rankFor(save.careerScore)
   const info = SLOT_INFO[slot]
-  const floor = RANKS[rank.index].min
-  const rankShare = rank.next ? Math.min(1, (save.careerScore - floor) / (rank.next.min - floor)) : 1
   const cards = Object.keys(save.album).length
   const unseen = Object.values(save.album).filter((c) => !c.seen).length
 
@@ -47,6 +46,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
     onChange(next, true)
   }
   const doEquip = (s: Slot, tier: number) => { sfx.select(); setFlash(null); onChange(equip(save, s, tier), true) }
+  const pickPaint = (paint: string) => onChange({ ...save, paint }, true)
   const pickSector = (id: number) => { sfx.click(); onChange({ ...save, sector: id }, true) }
 
   const launchButton = (
@@ -62,13 +62,6 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
         <div className="min-w-0 flex-1">
           <div className="font-display text-[11px] font-bold tracking-[0.25em] text-cyan-300/80 sm:text-xs">AI COMMANDER</div>
           <div className="truncate font-display text-base font-black tracking-wider text-cyan-200 glow-text sm:text-lg sm:tracking-widest">PLANET HUNTER</div>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span className="truncate">{rank.name}</span>
-            <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-800 sm:w-28" role="progressbar" aria-label="Progress to next rank" aria-valuenow={Math.round(rankShare * 100)}>
-              <span className="block h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" style={{ width: `${rankShare * 100}%` }} />
-            </span>
-            <span className="hidden truncate sm:inline">{rank.next ? `${(rank.next.min - save.careerScore).toLocaleString()} pts to ${rank.next.name}` : 'Top rank'}</span>
-          </div>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 font-display text-sm font-bold text-amber-200 tabular-nums" aria-label={`${save.coins} coins`}>
           <Coins className="h-4 w-4" />{save.coins}
@@ -80,6 +73,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
           {save.settings.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </button>
       </header>
+      <CommanderStrip save={save} />
 
       {hint && (
         <div className="mb-3 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-center font-display text-base font-bold text-amber-100" role="status">
@@ -110,9 +104,10 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
           {/* Spacecraft + checks (phones: compact, on top) */}
           <Panel className="mb-3 p-3 lg:hidden">
             <div className="grid grid-cols-[130px_1fr] items-center gap-3 [@media(max-height:500px)]:grid-cols-1">
-              <div className="relative [@media(max-height:500px)]:hidden"><Sparkle burst={burst} /><ShipPreview loadout={save.equipped} className="h-24 w-full" /></div>
+              <div className="relative [@media(max-height:500px)]:hidden"><Sparkle burst={burst} /><ShipPreview loadout={save.equipped} paint={save.paint} className="h-24 w-full" /></div>
               <Checks ev={ev} />
             </div>
+            <PaintPicker save={save} onPick={pickPaint} />
           </Panel>
 
           <SectorPicker save={save} reach={reach} onPick={pickSector} />
@@ -187,8 +182,9 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
           <Panel className="relative p-4">
             <Sparkle burst={burst} />
             <div className="hud-label">Your spacecraft</div>
-            <ShipPreview loadout={save.equipped} className="h-44 w-full" />
+            <ShipPreview loadout={save.equipped} paint={save.paint} className="h-44 w-full" />
             <Checks ev={ev} />
+            <PaintPicker save={save} onPick={pickPaint} />
           </Panel>
           <div className="mt-4">{launchButton}</div>
           {reason && <p className="mt-2 text-center text-sm text-rose-300">{reason}</p>}

@@ -1,11 +1,13 @@
 // The one save object. Versioned so it can be migrated. Stored in the CrazyGames data module when there is one.
 import { cloudStore } from '../platform/crazygames'
 import { STARTER, type Loadout } from './parts'
-import { MAX_SECTOR, PRICES, RANKS, SLOTS, type Slot } from './tuning'
+import { levelInfo, xpForLevel } from './level'
+import { cleanName } from './name'
+import { MAX_SECTOR, OLD_RANK_SCORES, PAINTS, PRICES, RANKS, SLOTS, XP_RUN, type Slot } from './tuning'
 
 const SAVE_KEY = 'ai-commander-planet-hunter'
 const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 /** One album card. `at`: UTC day it was found. `seen`: opened in the album since it was found. */
 export interface CardState { at: string; seen: boolean; dupes: number }
@@ -22,7 +24,6 @@ export interface Save {
   sector: number // last selected sector
   best: Record<number, SectorBest>
   careerScore: number
-  rank: string
   runs: number
   firstRunDone: boolean
   hangarHintSeen: boolean
@@ -31,15 +32,21 @@ export interface Save {
   album: Record<string, CardState>
   milestones: number // album milestones already rewarded
   daily: DailyState
-  rankRewarded: number // highest rank index already rewarded
+  // ---- added in version 3 ----
+  xp: number
+  levelRewarded: number // highest level already rewarded
+  name: string | null // commander name typed on this device; CrazyGames usernames are never stored
+  nameAsked: boolean // the name question was answered or skipped
+  paint: string // spacecraft paint id
 }
 
 export function freshSave(): Save {
   return {
     version: SAVE_VERSION, coins: 0, owned: { ...STARTER }, equipped: { ...STARTER }, unlockedSectors: 1, sector: 1,
-    best: {}, careerScore: 0, rank: RANKS[0].name, runs: 0, firstRunDone: false, hangarHintSeen: false,
+    best: {}, careerScore: 0, runs: 0, firstRunDone: false, hangarHintSeen: false,
     settings: { sound: true, shake: true },
-    album: {}, milestones: 0, daily: { lastPlayed: null, streak: 0, bestStreak: 0, lastScore: 0, lastStars: 0 }, rankRewarded: 0,
+    album: {}, milestones: 0, daily: { lastPlayed: null, streak: 0, bestStreak: 0, lastScore: 0, lastStars: 0 },
+    xp: 0, levelRewarded: 1, name: null, nameAsked: false, paint: PAINTS[0].id,
   }
 }
 
@@ -48,8 +55,7 @@ function migrate(raw: unknown): Save {
   const s = freshSave()
   if (!raw || typeof raw !== 'object') return s
   const r = raw as Partial<Save>
-  // v1 -> v2 added album, milestones, daily and rankRewarded. A v1 player keeps everything else; their current rank
-  // counts as already rewarded so nobody gets a surprise payout for ranks earned before rewards existed.
+  // v1 -> v2 added album, milestones and daily. v2 -> v3 replaced score ranks by levels, and added name and paint.
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
   const tier = (v: unknown) => Math.max(0, Math.min(3, Math.floor(num(v, 0))))
   for (const slot of SLOTS) {
@@ -61,7 +67,6 @@ function migrate(raw: unknown): Save {
   s.sector = Math.max(1, Math.min(5, Math.floor(num(r.sector, 1))))
   s.best = typeof r.best === 'object' && r.best ? r.best : {}
   s.careerScore = Math.max(0, num(r.careerScore, 0))
-  s.rank = rankFor(s.careerScore).name
   s.runs = Math.max(0, Math.floor(num(r.runs, 0)))
   s.firstRunDone = !!r.firstRunDone
   s.hangarHintSeen = !!r.hangarHintSeen
@@ -79,11 +84,22 @@ function migrate(raw: unknown): Save {
       streak: Math.max(0, Math.floor(num(d?.streak, 0))), bestStreak: Math.max(0, Math.floor(num(d?.bestStreak, 0))),
       lastScore: Math.max(0, num(d?.lastScore, 0)), lastStars: Math.max(0, Math.floor(num(d?.lastStars, 0))),
     }
-    s.rankRewarded = Math.floor(num(r.rankRewarded, 0))
-  } else {
-    s.rankRewarded = rankFor(s.careerScore).index
   }
-  s.rankRewarded = Math.max(0, Math.min(rankFor(s.careerScore).index, s.rankRewarded))
+  if (v >= 3) {
+    s.xp = Math.max(0, num(r.xp, 0))
+    s.levelRewarded = Math.max(1, Math.min(levelInfo(s.xp).level, Math.floor(num(r.levelRewarded, 1))))
+    s.name = typeof r.name === 'string' ? cleanName(r.name) : null
+    s.nameAsked = !!r.nameAsked
+    const paint = PAINTS.find((p) => p.id === r.paint)
+    if (paint && levelInfo(s.xp).level >= paint.level) s.paint = paint.id
+  } else {
+    // Older players start at the level their career is worth, never below the rank they already had. Those levels count
+    // as rewarded: their ranks were paid when they were earned.
+    const rank = OLD_RANK_SCORES.filter((min) => s.careerScore >= min).length - 1
+    const perRun = XP_RUN + 60 + Math.sqrt(s.careerScore / Math.max(1, s.runs)) // 60: typical planets and stars
+    s.xp = Math.round(Math.max(s.runs * perRun, xpForLevel(RANKS[rank].minLevel)))
+    s.levelRewarded = levelInfo(s.xp).level
+  }
   return s
 }
 
@@ -120,12 +136,6 @@ export function writeSave(s: Save) {
     try { cloud.setItem(SAVE_KEY, json); return } catch { cloudFailed = true }
   }
   local.set(SAVE_KEY, json)
-}
-
-export function rankFor(career: number) {
-  let i = 0
-  while (i + 1 < RANKS.length && career >= RANKS[i + 1].min) i++
-  return { name: RANKS[i].name, index: i, next: RANKS[i + 1] ?? null }
 }
 
 /** Buys the next tier of a slot and equips it. Returns the new save, or null if not allowed. */

@@ -1,10 +1,10 @@
 // What a finished run changes in the save: coins, album cards, milestones, daily streak rewards, rank-up.
 import { BY_KOI, PLANETS } from './album'
 import { reward, type CoinLine, type Reward, type RunSetup, type RunStats } from './run'
-import { rankFor, type Save } from './save'
+import { levelInfo, levelReward, runXp, type LevelReward } from './level'
+import type { Save } from './save'
 import {
   ALBUM_MILESTONES, DAILY_COMPLETE_COINS, DAILY_STREAK_CAP, DAILY_STREAK_COINS, DAILY_THREE_STAR_COINS, DUPLICATE_COINS,
-  RANK_REWARD, RANKS,
 } from './tuning'
 
 export interface RunReport {
@@ -13,8 +13,9 @@ export interface RunReport {
   sector: number
   mode: RunSetup['mode']
   isBest: boolean
-  careerBefore: number
-  careerAfter: number
+  xpBefore: number
+  xpAfter: number
+  levelUps: LevelReward[] // one per level gained, in order
   firstRun: boolean
   newCards: string[] // KOIs found for the first time
   milestone: number | null // album share just reached (0.25 ... 1)
@@ -26,7 +27,7 @@ export interface RunReport {
 export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string): { save: Save; report: RunReport } {
   const firstRun = !save.firstRunDone
   const base: RunReport = {
-    stats, sector: setup.sector, mode: setup.mode, isBest: false, careerBefore: save.careerScore, careerAfter: save.careerScore,
+    stats, sector: setup.sector, mode: setup.mode, isBest: false, xpBefore: save.xp, xpAfter: save.xp, levelUps: [],
     firstRun, newCards: [], milestone: null, rankUp: null, streak: save.daily.streak, albumOwned: Object.keys(save.album).length,
     reward: { stars: 0, starsWhy: [false, false, false], coins: 0, lines: [] },
   }
@@ -65,15 +66,13 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
     add(`Streak: ${save.daily.streak} day${save.daily.streak === 1 ? '' : 's'}`, days * DAILY_STREAK_COINS)
   }
 
-  // Rank-up
-  const careerAfter = save.careerScore + stats.score
-  const rank = rankFor(careerAfter)
-  let rankRewarded = save.rankRewarded, rankUp: string | null = null
-  for (let i = save.rankRewarded + 1; i <= rank.index; i++) {
-    add(`Promoted to ${RANKS[i].name}`, RANK_REWARD[i])
-    rankRewarded = i
-    rankUp = RANKS[i].name
-  }
+  // Levels and ranks
+  const xpAfter = save.xp + runXp(stats, r.stars, setup.mode)
+  const level = levelInfo(xpAfter).level
+  const levelUps: LevelReward[] = []
+  for (let l = save.levelRewarded + 1; l <= level; l++) levelUps.push(levelReward(l))
+  for (const u of levelUps) add(u.rank ? `Level ${u.level}: ${u.rank}` : `Level ${u.level}`, u.coins)
+  const rankUp = levelUps.filter((u) => u.rank).at(-1)?.rank ?? null
 
   const coins = Math.max(0, lines.reduce((a, l) => a + l.coins, 0))
   const prev = save.best[setup.sector]
@@ -83,9 +82,9 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
     coins: save.coins + coins,
     runs: save.runs + 1,
     firstRunDone: true,
-    careerScore: careerAfter,
-    rank: rank.name,
-    album, milestones, rankRewarded,
+    careerScore: save.careerScore + stats.score,
+    xp: xpAfter, levelRewarded: Math.max(save.levelRewarded, level),
+    album, milestones,
     best: setup.mode === 'normal'
       ? { ...save.best, [setup.sector]: { score: Math.max(prev?.score ?? 0, stats.score), stars: Math.max(prev?.stars ?? 0, r.stars) } }
       : save.best,
@@ -93,6 +92,6 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
   }
   return {
     save: next,
-    report: { ...base, reward: { ...r, coins, lines }, isBest, careerAfter, newCards, milestone, rankUp, streak: save.daily.streak, albumOwned: owned },
+    report: { ...base, reward: { ...r, coins, lines }, isBest, xpAfter, levelUps, newCards, milestone, rankUp, streak: save.daily.streak, albumOwned: owned },
   }
 }

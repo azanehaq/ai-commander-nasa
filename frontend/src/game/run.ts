@@ -15,6 +15,7 @@ export type RunMode = 'normal' | 'daily' | 'practice'
 export interface RunSetup {
   loadout: Loadout; sector: number; teach: boolean; aiHints: boolean; launch: LaunchMod; seed: number
   mode: RunMode; roster: string[]; day?: string
+  bonusSlow: number // extra slow-motion charges from the commander level
 }
 
 export function runConfig(s: RunSetup): RunConfig {
@@ -27,7 +28,7 @@ export function runConfig(s: RunSetup): RunConfig {
     lookAhead: LOOK_AHEAD[l.telescope],
     noiseMul: NOISE_MUL[l.camera],
     lives: LIVES[l.solar] + (bonus && s.launch?.kind === 'storm' ? 1 : 0),
-    slowCharges: Math.max(0, SLOW_CHARGES[l.orbit] - (s.launch?.kind === 'debris' && !bonus ? 1 : 0)),
+    slowCharges: Math.max(0, SLOW_CHARGES[l.orbit] + s.bonusSlow - (s.launch?.kind === 'debris' && !bonus ? 1 : 0)),
     slowSeconds: SLOW_SECONDS[l.orbit],
     aiHints: s.aiHints,
     roster: s.roster,

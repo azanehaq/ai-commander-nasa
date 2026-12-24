@@ -10,7 +10,8 @@
     "release": "tsc -b && vite build --mode crazygames --outDir ../release/crazygames --emptyOutDir && node scripts/zip.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "simulate": "vitest run tests/progression.test.ts --reporter=verbose"
   },
   "dependencies": {
     "framer-motion": "^11.18.2",

@@ -2,17 +2,19 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useId } from 'react'
 import type { Loadout } from '../game/parts'
+import { PAINTS } from '../game/tuning'
 
 const CHIPS = [1, 3, 5, 6]
 const ORBIT_COLOR = ['#64748b', '#22d3ee', '#a78bfa', '#fbbf24']
 const spring = { type: 'spring' as const, stiffness: 160, damping: 14 }
 
-export function ShipPreview({ loadout, deployed = true, className = 'h-40 w-full' }: { loadout: Loadout; deployed?: boolean; className?: string }) {
+export function ShipPreview({ loadout, paint, deployed = true, className = 'h-40 w-full' }: { loadout: Loadout; paint?: string; deployed?: boolean; className?: string }) {
   const reduce = useReducedMotion()
   // Unique gradient ids: several previews can be on the page (one may be hidden), and SVG ids are document-wide.
   const uid = useId().replace(/:/g, '')
   const id = (n: string) => `${n}-${uid}`
   const cx = 160, busY = 150
+  const { tube: hull, body } = PAINTS.find((p) => p.id === paint) ?? PAINTS[0]
   const tube = [{ w: 34, h: 70 }, { w: 48, h: 92 }, { w: 62, h: 112 }, { w: 78, h: 128 }][loadout.telescope]
   const segs = loadout.solar + 1
   const segW = 26
@@ -23,9 +25,9 @@ export function ShipPreview({ loadout, deployed = true, className = 'h-40 w-full
   return (
     <svg viewBox="0 0 320 240" className={className} role="img" aria-label="Your spacecraft">
       <defs>
-        <linearGradient id={id('sp-tube')} x1="0" x2="1"><stop offset="0" stopColor="#94a3b8" /><stop offset="0.5" stopColor="#f1f5f9" /><stop offset="1" stopColor="#64748b" /></linearGradient>
+        <linearGradient id={id('sp-tube')} x1="0" x2="1"><stop offset="0" stopColor={hull[1]} /><stop offset="0.5" stopColor={hull[0]} /><stop offset="1" stopColor={hull[1]} /></linearGradient>
         <linearGradient id={id('sp-panel')} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#1d4ed8" /><stop offset="1" stopColor="#0e7490" /></linearGradient>
-        <linearGradient id={id('sp-gold')} x1="0" x2="1"><stop offset="0" stopColor="#b45309" /><stop offset="0.5" stopColor="#fcd34d" /><stop offset="1" stopColor="#b45309" /></linearGradient>
+        <linearGradient id={id('sp-gold')} x1="0" x2="1"><stop offset="0" stopColor={body[1]} /><stop offset="0.5" stopColor={body[0]} /><stop offset="1" stopColor={body[1]} /></linearGradient>
         <radialGradient id={id('sp-glow')}><stop offset="0" stopColor="#22d3ee" stopOpacity="0.3" /><stop offset="1" stopColor="#22d3ee" stopOpacity="0" /></radialGradient>
       </defs>
       <circle cx={cx} cy={130} r={110} fill={`url(#${id('sp-glow')})`} />

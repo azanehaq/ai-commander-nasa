@@ -91,13 +91,40 @@ export const LAUNCH_EVENT_WINDOW = 1.6 // seconds to react
 export const SHIELD_BONUS_COINS = 20
 export const STORM_PENALTY = 0.1 // share of run coins lost when the shield is missed
 
-// ---- ranks (career score) ----
-export const RANKS: { name: string; min: number }[] = [
-  { name: 'Cadet', min: 0 },
-  { name: 'Explorer', min: 15_000 },
-  { name: 'Mission Specialist', min: 60_000 },
-  { name: 'Elite Commander', min: 180_000 },
+// ---- commander level ----
+export const MAX_LEVEL = 50
+// XP of a run = XP_RUN + sqrt(score) + planets x XP_PER_PLANET + stars x XP_PER_STAR (+ XP_DAILY).
+// The square root matters: a skilled player scores about 7 times as much, but should level about twice as fast.
+export const XP_PER_PLANET = 2
+export const XP_PER_STAR = 15
+export const XP_RUN = 40 // for playing at all, so a bad run still moves the bar
+export const XP_DAILY = 50 // scored Daily Star
+/** XP needed to go from `level` to the next one: quick at first, then steadily slower. */
+export const xpToNext = (level: number) => Math.round((60 + 30 * (level - 1) + 0.7 * (level - 1) ** 2) / 5) * 5
+/** Coins for reaching `level`. Small on purpose: runs, not levels, pay for the shop. */
+export const levelCoins = (level: number) => 5 + Math.floor(level / 5) * 5
+
+export const RANKS: { name: string; minLevel: number }[] = [
+  { name: 'Cadet', minLevel: 1 },
+  { name: 'Explorer', minLevel: 10 },
+  { name: 'Mission Specialist', minLevel: 20 },
+  { name: 'Elite Commander', minLevel: 35 },
 ]
+export const RANK_REWARD = [0, 100, 250, 500] // extra coins on promotion (index matches RANKS)
+export const OLD_RANK_SCORES = [0, 15_000, 60_000, 180_000] // career scores of the ranks before levels existed (old saves)
+
+/** Spacecraft paints: [tube light, tube dark, body light, body dark]. */
+export interface Paint { id: string; name: string; level: number; tube: [string, string]; body: [string, string] }
+export const PAINTS: Paint[] = [
+  { id: 'standard', name: 'Standard', level: 1, tube: ['#f1f5f9', '#64748b'], body: ['#fcd34d', '#b45309'] },
+  { id: 'crimson', name: 'Crimson', level: 5, tube: ['#fecaca', '#b91c1c'], body: ['#e2e8f0', '#475569'] },
+  { id: 'emerald', name: 'Emerald', level: 10, tube: ['#bbf7d0', '#047857'], body: ['#fde68a', '#a16207'] },
+  { id: 'violet', name: 'Violet', level: 20, tube: ['#e9d5ff', '#7e22ce'], body: ['#a5f3fc', '#0e7490'] },
+  { id: 'stealth', name: 'Stealth', level: 30, tube: ['#64748b', '#0f172a'], body: ['#fb923c', '#9a3412'] },
+  { id: 'gold', name: 'Solid Gold', level: 50, tube: ['#fef3c7', '#d97706'], body: ['#fde047', '#a16207'] },
+]
+/** Each level listed here gives one extra slow-motion charge per run, for good. */
+export const SLOW_BONUS_LEVELS = [15, 40]
 
 // ---- planet album ----
 // Categories from real catalog values (KOI table: koi_prad, koi_teq, koi_period). Empty ones are dropped at load.
@@ -135,6 +162,3 @@ export const DAILY_COMPLETE_COINS = 40 // finishing the daily run (all lives not
 export const DAILY_THREE_STAR_COINS = 40 // extra for 3 stars
 export const DAILY_STREAK_COINS = 10 // per day of streak...
 export const DAILY_STREAK_CAP = 7 // ...counting at most this many days
-
-// ---- rank-up rewards (index matches RANKS) ----
-export const RANK_REWARD = [0, 100, 250, 500]

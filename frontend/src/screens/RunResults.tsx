@@ -4,12 +4,11 @@ import { useEffect, useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditLine } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
+import { LevelPanel } from '../components/Level'
 import { CardFront } from '../components/PlanetCard'
 import { Sparkle } from '../components/Sparkle'
 import { BY_KOI, PLANETS } from '../game/album'
 import type { RunReport } from '../game/progress'
-import { rankFor } from '../game/save'
-import { RANKS } from '../game/tuning'
 
 const STAR_LABELS = ['Survived', 'Accuracy 80%+', 'Combo 10+']
 const STAR_DELAY = 0.45 // seconds between stars
@@ -55,9 +54,6 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
     const timers = reward.starsWhy.map((got, i) => got ? setTimeout(() => sfx.select(), (0.3 + i * STAR_DELAY) * 1000) : 0)
     return () => timers.forEach((t) => t && clearTimeout(t))
   }, [reward])
-  const before = rankFor(report.careerBefore)
-  const rank = rankFor(report.careerAfter)
-  const promoted = rank.index > before.index
   const known = [...new Set(stats.found)].filter((k) => BY_KOI.has(k) && !report.newCards.includes(k))
   const cardsAt = COUNT_START + 0.4
   const celebrate = !!(report.milestone || report.rankUp)
@@ -67,8 +63,6 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
     return () => timers.forEach(clearTimeout)
   }, [report, cardsAt, celebrate])
   const practice = report.mode === 'practice'
-  const floor = RANKS[rank.index].min
-  const toNext = rank.next ? Math.min(1, (report.careerAfter - floor) / (rank.next.min - floor)) : 1
 
   return (
     <main className="safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
@@ -92,6 +86,8 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
           {stats.outsmarted > 0 && ` · beat the AI ${stats.outsmarted}x`}
         </p>
       </div>
+
+      {!practice && <LevelPanel report={report} delay={COUNT_START} />}
 
       {celebrate && (
         <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : cardsAt + report.newCards.length * 0.25 + 0.3, type: 'spring' }}
@@ -152,19 +148,6 @@ export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
           </ul>
         </Panel>
       )}
-
-      <Panel className="mt-3 p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="hud-label">Rank</span>
-          <span className={`font-display text-base font-bold ${promoted ? 'text-amber-300' : 'text-white'}`}>{promoted ? `PROMOTED: ${rank.name}!` : rank.name}</span>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
-          <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" style={{ width: `${Math.round(toNext * 100)}%` }} />
-        </div>
-        <div className="mt-1 text-xs text-slate-400">
-          {report.careerAfter.toLocaleString()} career pts{rank.next ? ` · ${(rank.next.min - report.careerAfter).toLocaleString()} to ${rank.next.name}` : ' · top rank'}
-        </div>
-      </Panel>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button variant="amber" className={`!py-4 ${report.firstRun ? 'next-action' : ''}`} onClick={onUpgrade}><Wrench className="h-5 w-5" /> UPGRADE</Button>

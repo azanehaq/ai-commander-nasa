@@ -22,8 +22,8 @@ const EVENTS = {
   debris: { title: 'Space debris!', action: 'TAP TO DODGE', win: `Dodged! +${SHIELD_BONUS_COINS} coins`, lose: 'Debris hit: -1 slow-mo charge' },
 } as const
 
-export function LaunchSeq({ loadout, seed, allowEvent, onDone }: {
-  loadout: Loadout; seed: number; allowEvent: boolean; onDone: (mod: LaunchMod) => void
+export function LaunchSeq({ loadout, paint, seed, allowEvent, onDone }: {
+  loadout: Loadout; paint: string; seed: number; allowEvent: boolean; onDone: (mod: LaunchMod) => void
 }) {
   const reduce = useReducedMotion()
   // Seeded: same run seed = same launch event at the same phase.
@@ -105,7 +105,7 @@ export function LaunchSeq({ loadout, seed, allowEvent, onDone }: {
             <motion.div key="space" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0">
               <div className="absolute -bottom-[340px] left-1/2 h-[480px] w-[480px] max-w-none -translate-x-1/2 rounded-full bg-gradient-to-t from-blue-900 via-blue-600 to-cyan-300 opacity-80 shadow-[0_0_80px_rgba(56,189,248,0.6)]" />
               <motion.div className="absolute inset-x-0 top-10 [@media(max-height:500px)]:top-8" initial={{ scale: 0.6 }} animate={{ scale: 1, y: [0, -6, 0] }} transition={{ y: { duration: 4, repeat: Infinity }, scale: { duration: 0.8 } }}>
-                <ShipPreview loadout={loadout} deployed={step >= 3} className="h-56 w-full sm:h-64 [@media(max-height:500px)]:h-36" />
+                <ShipPreview loadout={loadout} paint={paint} deployed={step >= 3} className="h-56 w-full sm:h-64 [@media(max-height:500px)]:h-36" />
               </motion.div>
             </motion.div>
           )}
