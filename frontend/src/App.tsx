@@ -99,7 +99,7 @@ export default function App() {
         onToggleSound={toggleSound} onToggleShake={toggleShake} /></>
     case 'launch':
       return <><Starfield /><LaunchSeq key={view.setup.seed + view.setup.mode} loadout={view.setup.loadout} paint={save.paint} seed={view.setup.seed}
-        allowEvent={!view.setup.teach && view.setup.mode === 'normal'} onDone={(mod) => launched(view.setup, mod)} /></>
+        short={view.setup.teach} allowEvent={!view.setup.teach && view.setup.mode === 'normal'} onDone={(mod) => launched(view.setup, mod)} /></>
     case 'observe':
       return <Observe setup={view.setup} sound={save.settings.sound && !muted} shake={save.settings.shake} onToggleSound={toggleSound}
         coins={save.coins} onSpend={payCoins} onDone={(stats, adOffered) => finished(view.setup, stats, adOffered)} />

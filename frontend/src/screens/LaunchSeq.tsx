@@ -22,8 +22,10 @@ const EVENTS = {
   debris: { title: 'Space debris!', action: 'TAP TO DODGE', win: `Dodged! +${SHIELD_BONUS_COINS} coins`, lose: 'Debris hit: -1 slow-mo charge' },
 } as const
 
-export function LaunchSeq({ loadout, paint, seed, allowEvent, onDone }: {
-  loadout: Loadout; paint: string; seed: number; allowEvent: boolean; onDone: (mod: LaunchMod) => void
+export function LaunchSeq({ loadout, paint, seed, allowEvent, short, onDone }: {
+  loadout: Loadout; paint: string; seed: number; allowEvent: boolean
+  short: boolean // countdown and liftoff only: new players must be in the game quickly (CrazyGames requirement)
+  onDone: (mod: LaunchMod) => void
 }) {
   const reduce = useReducedMotion()
   // Seeded: same run seed = same launch event at the same phase.
@@ -54,8 +56,8 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, onDone }: {
       const t = setTimeout(() => { mod.current = { kind: plan!.kind, success: false }; sfx.failure(); setEvent('lost') }, LAUNCH_EVENT_WINDOW * 1000)
       return () => clearTimeout(t)
     }
-    if (step < PHASES.length - 1) { if (step > 0) sfx.deploy(); const t = setTimeout(() => setStep((s) => s + 1), STEP_MS); return () => clearTimeout(t) }
-    sfx.success()
+    if (step < (short ? 0 : PHASES.length - 1)) { if (step > 0) sfx.deploy(); const t = setTimeout(() => setStep((s) => s + 1), STEP_MS); return () => clearTimeout(t) }
+    if (!short) sfx.success()
     const t = setTimeout(finish, 900)
     return () => clearTimeout(t)
   }, [step, count, event]) // eslint-disable-line react-hooks/exhaustive-deps
