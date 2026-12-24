@@ -422,7 +422,7 @@ function disc(ctx: Ctx, x: number, y: number, r: number, color: string) {
 }
 
 function text(ctx: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, weight = 700) {
-  ctx.font = `${weight} ${size}px ${FONT}`
+  ctx.font = `${weight} ${Math.max(11, size)}px ${FONT}` // nothing smaller stays readable
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
   ctx.fillStyle = color

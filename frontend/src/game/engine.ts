@@ -201,6 +201,7 @@ export class Engine {
     if (this.over !== 'lost') return false
     this.over = null
     this.lives = Math.min(this.maxLives, lives)
+    this.lastWrongAt = -9
     this.say('BATTERY RECHARGED', 'good')
     return true
   }

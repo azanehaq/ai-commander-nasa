@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { Award, BookOpen, Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
+import { Award, BookOpen, Clapperboard, Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditLine } from '../components/Credits'
@@ -10,7 +10,6 @@ import { BY_KOI, PLANETS } from '../game/album'
 import type { RunReport } from '../game/progress'
 import { rankFor } from '../game/save'
 import { RANKS } from '../game/tuning'
-
 
 const STAR_LABELS = ['Survived', 'Accuracy 80%+', 'Combo 10+']
 const STAR_DELAY = 0.45 // seconds between stars
@@ -36,9 +35,18 @@ function useCountUp(target: number, delay: number, reduce: boolean) {
   return n
 }
 
-export function RunResults({ report, coins, onUpgrade, onAgain }: {
+export function RunResults({ report, coins, onDouble, onUpgrade, onAgain }: {
   report: RunReport; coins: number; onUpgrade: () => void; onAgain: () => void
+  /** Rewarded ad that doubles the coins; missing when no ad can be offered. Resolves true if the coins were paid. */
+  onDouble?: () => Promise<boolean>
 }) {
+  const [double, setDouble] = useState<'offer' | 'wait' | 'paid' | 'none'>('offer')
+  const watch = async () => {
+    setDouble('wait')
+    const paid = await onDouble!()
+    setDouble(paid ? 'paid' : 'none')
+    if (paid) sfx.sparkle()
+  }
   const { stats, reward } = report
   const reduce = !!useReducedMotion()
   const shown = useCountUp(reward.coins, COUNT_START, reduce)
@@ -98,13 +106,20 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
       {!practice && <Panel className="mt-4 p-4">
         <div className="flex items-center justify-between">
           <span className="hud-label">Coins earned</span>
-          <span className="flex items-center gap-1.5 font-display text-xl font-black text-amber-200"><Coins className="h-5 w-5" /><span className="tabular-nums">+{shown}</span></span>
+          <span className="flex items-center gap-1.5 font-display text-xl font-black text-amber-200"><Coins className="h-5 w-5" /><span className="tabular-nums">+{double === 'paid' ? reward.coins * 2 : shown}</span></span>
         </div>
         <ul className="mt-2 space-y-0.5 text-sm">
           {reward.lines.map((l) => (
             <li key={l.label} className="flex justify-between text-slate-300"><span>{l.label}</span><span className={`tabular-nums ${l.coins < 0 ? 'text-rose-300' : ''}`}>{l.coins > 0 ? '+' : ''}{l.coins}</span></li>
           ))}
+          {double === 'paid' && <li className="flex justify-between font-bold text-amber-200"><span>Doubled!</span><span className="tabular-nums">+{reward.coins}</span></li>}
         </ul>
+        {onDouble && (double === 'offer' || double === 'wait') && (
+          <Button variant="ghost" className="mt-3 w-full" disabled={double === 'wait'} onClick={() => void watch()}>
+            <Clapperboard className="h-5 w-5" /> DOUBLE COINS · WATCH AD
+          </Button>
+        )}
+        {double === 'none' && <p className="mt-3 text-center text-xs text-slate-400" role="status">No ad available right now.</p>}
         <div className="mt-2 border-t border-white/10 pt-2 text-right text-xs text-slate-400">Total: {coins} coins</div>
       </Panel>}
 
@@ -131,7 +146,7 @@ export function RunResults({ report, coins, onUpgrade, onAgain }: {
               <motion.li key={k} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: reduce ? 0 : COUNT_START + 0.3 + i * 0.06 }}
                 className="flex items-center gap-1 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-100">
-                <Orbit className="h-3.5 w-3.5 text-emerald-300" />{BY_KOI.get(k)!.name}<span className="text-[10px] font-normal uppercase tracking-wider text-emerald-300/80">found</span>
+                <Orbit className="h-3.5 w-3.5 text-emerald-300" />{BY_KOI.get(k)!.name}<span className="text-[11px] font-normal uppercase tracking-wider text-emerald-300/80">found</span>
               </motion.li>
             ))}
           </ul>

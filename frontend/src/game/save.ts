@@ -1,8 +1,10 @@
-// The one save object. Versioned so it can be migrated (and later moved to the CrazyGames SDK data module).
+// The one save object. Versioned so it can be migrated. Stored in the CrazyGames data module when there is one.
+import { cloudStore } from '../platform/crazygames'
 import { STARTER, type Loadout } from './parts'
 import { MAX_SECTOR, PRICES, RANKS, SLOTS, type Slot } from './tuning'
 
 export const SAVE_KEY = 'ai-commander-planet-hunter'
+const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
 export const SAVE_VERSION = 2
 
 /** One album card. `at`: UTC day it was found. `seen`: opened in the album since it was found. */
@@ -85,16 +87,39 @@ export function migrate(raw: unknown): Save {
   return s
 }
 
+const parse = (raw: string | null): unknown => { try { return JSON.parse(raw ?? 'null') } catch { return null } }
+const local = {
+  get: (key: string) => { try { return localStorage.getItem(key) } catch { return null } },
+  set: (key: string, v: string) => { try { localStorage.setItem(key, v) } catch { /* storage blocked (private mode / iframe) */ } },
+}
+let cloudFailed = false // the data module threw (switched off, limit reached): use localStorage for this session
+
+/** Reads the save from the platform's data module if there is one, otherwise from localStorage. */
 export function loadSave(): Save {
-  try {
-    return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null'))
-  } catch {
-    return freshSave()
+  const cloud = cloudStore()
+  if (cloud && !cloudFailed) {
+    try {
+      const raw = cloud.getItem(SAVE_KEY)
+      if (raw !== null) return migrate(parse(raw))
+      // Nothing in the cloud yet: bring over the progress saved in this browser, once
+      const old = local.get(SAVE_KEY)
+      if (old === null || local.get(MOVED_KEY)) return freshSave()
+      const s = migrate(parse(old))
+      cloud.setItem(SAVE_KEY, JSON.stringify(s))
+      local.set(MOVED_KEY, '1')
+      return s
+    } catch { cloudFailed = true }
   }
+  return migrate(parse(local.get(SAVE_KEY)))
 }
 
 export function writeSave(s: Save) {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* storage blocked (private mode / iframe) */ }
+  const json = JSON.stringify(s)
+  const cloud = cloudStore()
+  if (cloud && !cloudFailed) {
+    try { cloud.setItem(SAVE_KEY, json); return } catch { cloudFailed = true }
+  }
+  local.set(SAVE_KEY, json)
 }
 
 export function rankFor(career: number) {

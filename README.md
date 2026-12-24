@@ -17,7 +17,7 @@ Real planets are mixed with look-alike traps: eclipsing stars, starspots, flares
 
 ## Run and build
 
-Needs Node.js 20.19 or newer.
+Needs Node.js 22.12 or newer.
 
 ```bash
 cd frontend

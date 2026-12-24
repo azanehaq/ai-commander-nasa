@@ -20,6 +20,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 #root { overflow-x: clip; }
 
@@ -76,5 +78,9 @@ button { touch-action: manipulation; }
   font: 700 14px system-ui, sans-serif; letter-spacing: 0.04em; color: #64748b; background: rgba(30, 41, 59, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.2); touch-action: none; }
 .play-slow.ready { color: #dbeafe; background: rgba(37, 99, 235, 0.45); border-color: rgba(147, 197, 253, 0.6); }
-.play-slow-key { font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; opacity: 0.7; }
+/* While an ad is requested or playing. Blocks input at once, but only becomes visible if the wait is noticeable. */
+.ad-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  color: #94a3b8; background: #03050d; touch-action: none; animation: ad-in 0.2s 0.15s both; }
+@keyframes ad-in { from { opacity: 0 } to { opacity: 1 } }
+.play-slow-key { font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; opacity: 0.7; }
 @media (pointer: coarse) { .play-slow-key { display: none; } }

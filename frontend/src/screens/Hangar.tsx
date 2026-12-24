@@ -60,7 +60,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
       {/* Header */}
       <header className="mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="font-display text-[10px] font-bold tracking-[0.25em] text-cyan-300/80 sm:text-xs">AI COMMANDER</div>
+          <div className="font-display text-[11px] font-bold tracking-[0.25em] text-cyan-300/80 sm:text-xs">AI COMMANDER</div>
           <div className="truncate font-display text-base font-black tracking-wider text-cyan-200 glow-text sm:text-lg sm:tracking-widest">PLANET HUNTER</div>
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <span className="truncate">{rank.name}</span>
@@ -96,7 +96,7 @@ export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSoun
         <div className="mb-3 grid grid-cols-[96px_minmax(0,1fr)] gap-2 sm:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[200px_minmax(0,1fr)] [&>*]:min-w-0">
           <button onClick={() => { sfx.click(); setAlbum(true) }} aria-label={`Planet album, ${cards} of ${PLANETS.length} cards${unseen ? `, ${unseen} new` : ''}`}
             className="relative flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-cyan-300/20 bg-space-800/70 p-2 text-cyan-100 hover:bg-cyan-400/10">
-            {unseen > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-space-900">NEW {unseen}</span>}
+            {unseen > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-black text-space-900">NEW {unseen}</span>}
             <BookOpen className="h-6 w-6" />
             <span className="font-display text-xs font-bold">ALBUM</span>
             <span className="font-display text-sm font-black tabular-nums text-white">{cards}<span className="text-slate-500">/{PLANETS.length}</span></span>

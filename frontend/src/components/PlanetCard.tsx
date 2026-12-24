@@ -14,11 +14,11 @@ const fmt = (n: number, d = 1) => n.toLocaleString('en-US', { maximumFractionDig
 
 export function CardFront({ p, isNew, big }: { p: Planet; isNew?: boolean; big?: boolean }) {
   const r = RARITY_STYLE[p.rarity]
-  const t = big ? { name: 'text-lg', sub: 'text-sm', tag: 'text-xs', art: 'max-w-[170px]' } : { name: 'text-[13px]', sub: 'text-[11px]', tag: 'text-[10px]', art: 'max-w-[96px]' }
+  const t = big ? { name: 'text-lg', sub: 'text-sm', tag: 'text-xs', art: 'max-w-[170px]' } : { name: 'text-[13px]', sub: 'text-[11px]', tag: 'text-[11px]', art: 'max-w-[96px]' }
   return (
     <div className={`relative flex h-full flex-col items-center rounded-xl border-2 ${r.ring} bg-gradient-to-b ${r.bg} p-2 text-center`}>
-      {isNew && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-space-900">NEW</span>}
-      <div className={`text-[10px] font-bold uppercase tracking-wider ${r.text}`}>{r.label}</div>
+      {isNew && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-black text-space-900">NEW</span>}
+      <div className={`text-[11px] font-bold uppercase tracking-wider ${r.text}`}>{r.label}</div>
       <PlanetArt planet={p} className={`my-0.5 aspect-square w-full ${t.art} flex-1`} />
       <div className={`w-full truncate font-display ${t.name} font-bold text-white`}>{p.name}</div>
       <div className={`w-full truncate ${t.sub} text-cyan-200/90`}>{p.category}</div>

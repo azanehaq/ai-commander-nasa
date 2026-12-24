@@ -67,6 +67,9 @@ export const PRACTICE_SECONDS = 20 // first run only: no lives lost, guided hint
 export const REVIVE_LIVES = 2 // lives after a revive
 export const RAMP_START = 20 // speed stays at startSpeed until here, then ramps to maxSpeed
 
+// ---- rewarded ads (only offered where the platform has them) ----
+export const REWARDED_GAP_SECONDS = 180 // at least this long between two offers
+
 // ---- rewards ----
 export const COINS_PER_PLANET = 2
 export const COINS_PER_PERFECT = 1 // on top of COINS_PER_PLANET
