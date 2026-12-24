@@ -11,7 +11,8 @@ Real planets are mixed with look-alike traps: eclipsing stars, starspots, flares
 
 - **Hangar:** spend coins on a telescope, camera, solar panels, antenna, rocket and orbit. Each part changes how a run plays.
 - **Observe:** tap (or press Space) when a planet dip reaches the line. `S` starts slow motion, `P` or `Esc` pauses.
-- **Album:** 41 planets to collect, with their real catalog values.
+- **Commander level:** 1 to 50, with XP from every run. Levels give coins, spacecraft paints and extra slow-motion charges.
+- **Album:** 41 planets to collect, with their real catalog values. The drawings are imagined.
 - **Daily Star:** one scored run per day, with the same sky for every player.
 - **AI Scientist:** hints from a small neural network, computed in advance for each real curve. It is sometimes wrong.
 
@@ -24,6 +25,7 @@ cd frontend
 npm install
 npm run dev      # http://127.0.0.1:5173
 npm test         # fairness, save and platform tests
+npm run simulate # level and economy tables from simulated players
 npm run build    # static site in frontend/dist
 npm run release  # CrazyGames build, zipped to release/planet-hunter-crazygames.zip
 ```

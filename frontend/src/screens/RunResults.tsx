@@ -5,7 +5,7 @@ import { sfx } from '../audio/sound'
 import { Avatar, useCommander } from '../components/Commander'
 import { CreditLine } from '../components/Credits'
 import { Button, Panel } from '../components/kit'
-import { LevelPanel } from '../components/Level'
+import { LevelPanel, xpSeconds } from '../components/Level'
 import { CardFront } from '../components/PlanetCard'
 import { Sparkle } from '../components/Sparkle'
 import { BY_KOI, PLANETS } from '../game/album'
@@ -59,16 +59,19 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
   }, [reward])
   const known = [...new Set(stats.found)].filter((k) => BY_KOI.has(k) && !report.newCards.includes(k))
   const cardsAt = COUNT_START + 0.4
+  // After the cards, and not before the XP bar has reached the promotion
+  const celebrateAt = Math.max(cardsAt + report.newCards.length * 0.25 + 0.3, COUNT_START + xpSeconds(report.xpBefore, report.xpAfter))
   const celebrate = !!(report.milestone || report.rankUp)
   useEffect(() => {
     const timers = report.newCards.map((_, i) => setTimeout(() => sfx.flip(), (cardsAt + i * 0.25) * 1000))
-    if (celebrate) timers.push(setTimeout(() => sfx.fanfare(), (cardsAt + report.newCards.length * 0.25 + 0.3) * 1000))
+    if (celebrate) timers.push(setTimeout(() => sfx.fanfare(), celebrateAt * 1000))
     return () => timers.forEach(clearTimeout)
-  }, [report, cardsAt, celebrate])
+  }, [report, cardsAt, celebrate, celebrateAt])
   const practice = report.mode === 'practice'
 
   return (
-    <main className="safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+    <main className="results safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+      <div className="results-top">
       <div className="text-center">
         <div className="mb-1 flex items-center justify-center gap-2 font-display text-sm font-bold text-cyan-200"><Avatar src={me.avatar} className="h-7 w-7" /><span className="truncate">{me.name}</span></div>
         <div className="hud-label">{report.mode === 'normal' ? `Sector ${report.sector}` : report.mode === 'daily' ? `Daily Star · streak ${report.streak}` : 'Daily Star practice · no rewards'}</div>
@@ -92,9 +95,10 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
       </div>
 
       {!practice && <LevelPanel report={report} delay={COUNT_START} />}
+      </div>
 
       {celebrate && (
-        <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : cardsAt + report.newCards.length * 0.25 + 0.3, type: 'spring' }}
+        <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : celebrateAt, type: 'spring' }}
           className="relative mt-4 rounded-2xl border border-amber-300/50 bg-gradient-to-r from-amber-400/20 to-fuchsia-500/20 p-3 text-center" role="status">
           <Sparkle burst={1} />
           {report.rankUp && <div className="flex items-center justify-center gap-2 font-display text-lg font-black text-amber-200"><Award className="h-5 w-5" />PROMOTED: {report.rankUp.toUpperCase()}!</div>}

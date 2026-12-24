@@ -31,12 +31,15 @@ export function XpBar({ xp, className = 'h-2' }: { xp: number; className?: strin
   )
 }
 
+/** Seconds the bar needs to fill from one XP total to another. */
+export const xpSeconds = (from: number, to: number) => Math.min(3.2, 1.1 + 0.5 * (levelInfo(to).level - levelInfo(from).level))
+
 /** XP counting up from the old to the new total; passes through every level on the way. */
 function useXp(from: number, to: number, delay: number, reduce: boolean) {
   const [xp, setXp] = useState(reduce ? to : from)
   useEffect(() => {
     if (reduce || to <= from) { setXp(to); return }
-    const dur = Math.min(3200, 1100 + 500 * (levelInfo(to).level - levelInfo(from).level))
+    const dur = xpSeconds(from, to) * 1000
     const t0 = performance.now() + delay * 1000
     let raf = requestAnimationFrame(function step(now) {
       const k = Math.min(1, Math.max(0, (now - t0) / dur))

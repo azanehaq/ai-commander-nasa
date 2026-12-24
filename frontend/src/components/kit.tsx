@@ -42,7 +42,7 @@ export function Modal({ open, onClose, children, label, maxWidth = 'max-w-lg' }:
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current?.() }
     window.addEventListener('keydown', onKey)
-    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>('[data-autofocus], button')?.focus(), 50)
+    const t = setTimeout(() => (ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current?.querySelector('button'))?.focus(), 50)
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(t); document.body.style.overflow = ''; prev?.focus?.() }
   }, [open])

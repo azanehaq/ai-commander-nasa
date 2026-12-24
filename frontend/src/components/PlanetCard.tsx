@@ -5,23 +5,24 @@ import type { Rarity } from '../game/tuning'
 import { PlanetArt } from './PlanetArt'
 
 export const RARITY_STYLE: Record<Rarity, { label: string; ring: string; text: string; bg: string }> = {
-  common: { label: 'Common', ring: 'border-slate-400/40', text: 'text-slate-300', bg: 'from-slate-800/80 to-space-900/90' },
-  rare: { label: 'Rare', ring: 'border-sky-400/70', text: 'text-sky-300', bg: 'from-sky-900/60 to-space-900/90' },
-  epic: { label: 'Epic', ring: 'border-fuchsia-400/80', text: 'text-fuchsia-300', bg: 'from-fuchsia-900/50 to-space-900/90' },
+  common: { label: 'Common', ring: 'border-slate-500/40', text: 'text-slate-300', bg: 'from-slate-800/80 to-space-900/90' },
+  rare: { label: 'Rare', ring: 'card-rare', text: 'text-sky-300', bg: 'from-sky-900/60 to-space-900/90' },
+  epic: { label: 'Epic', ring: 'card-epic', text: 'text-amber-300', bg: 'from-amber-900/50 to-space-900/90' },
 }
 
 const fmt = (n: number, d = 1) => n.toLocaleString('en-US', { maximumFractionDigits: d })
 
 export function CardFront({ p, isNew, big }: { p: Planet; isNew?: boolean; big?: boolean }) {
   const r = RARITY_STYLE[p.rarity]
-  const t = big ? { name: 'text-lg', sub: 'text-sm', tag: 'text-xs', art: 'max-w-[170px]' } : { name: 'text-[13px]', sub: 'text-[11px]', tag: 'text-[11px]', art: 'max-w-[96px]' }
+  const t = big ? { name: 'text-lg', sub: 'text-sm', tag: 'text-xs', art: 'max-w-[200px]' } : { name: 'text-[13px]', sub: 'text-[11px]', tag: 'text-[11px]', art: 'max-w-[132px]' }
   return (
     <div className={`relative flex h-full flex-col items-center rounded-xl border-2 ${r.ring} bg-gradient-to-b ${r.bg} p-2 text-center`}>
-      {isNew && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-black text-space-900">NEW</span>}
+      {isNew && <span className="absolute -right-1.5 -top-2.5 z-10 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-black text-space-900">NEW</span>}
+      {p.rarity === 'epic' && <span className="card-sheen" aria-hidden />}
       <div className={`text-[11px] font-bold uppercase tracking-wider ${r.text}`}>{r.label}</div>
-      <PlanetArt planet={p} className={`my-0.5 aspect-square w-full ${t.art} flex-1`} />
+      <PlanetArt planet={p} className={`-my-1 min-h-0 w-full ${t.art} flex-1`} />
       <div className={`w-full truncate font-display ${t.name} font-bold text-white`}>{p.name}</div>
-      <div className={`w-full truncate ${t.sub} text-cyan-200/90`}>{p.category}</div>
+      <div className={`w-full ${t.sub} leading-tight text-cyan-200/90`}>{p.category}</div>
       {p.tags.length > 0 && <div className={`mt-0.5 w-full truncate ${t.tag} font-semibold text-orange-300`}>{p.tags.join(' · ')}</div>}
     </div>
   )

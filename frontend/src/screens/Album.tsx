@@ -37,7 +37,7 @@ export function Album({ save, onClose }: { save: Save; onClose: (seen: string[])
         <button onClick={close} aria-label="Back to hangar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cyan-200 hover:bg-cyan-400/10"><ArrowLeft className="h-5 w-5" /></button>
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-lg font-black tracking-wider text-white">PLANET ALBUM</h1>
-          <div className="text-xs text-slate-400">Real planets from the Kepler mission. Tap a card for its data.</div>
+          <div className="text-xs text-slate-400">Real Kepler planets, imagined looks. Tap a card for its data.</div>
         </div>
         <div className="font-display text-xl font-black text-cyan-200 tabular-nums">{owned}<span className="text-slate-500">/{PLANETS.length}</span></div>
       </header>
@@ -88,7 +88,7 @@ export function Album({ save, onClose }: { save: Save; onClose: (seen: string[])
           return (
             <div>
               <FlipCard p={p} flipped={flipped} className="aspect-[3/4] text-[1.15em]" onClick={() => { sfx.flip(); setFlipped(!flipped) }} big />
-              <div className="mt-2 text-center text-xs text-slate-300">
+              <div className="mt-3 rounded-lg bg-space-950/90 px-2 py-1.5 text-center text-xs text-slate-300">
                 Found {c?.at}{c?.dupes ? ` · seen again ${c.dupes}x` : ''} · tap the card to flip
               </div>
             </div>

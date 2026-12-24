@@ -99,8 +99,8 @@ export const XP_PER_PLANET = 2
 export const XP_PER_STAR = 15
 export const XP_RUN = 40 // for playing at all, so a bad run still moves the bar
 export const XP_DAILY = 50 // scored Daily Star
-/** XP needed to go from `level` to the next one: quick at first, then steadily slower. */
-export const xpToNext = (level: number) => Math.round((60 + 30 * (level - 1) + 0.7 * (level - 1) ** 2) / 5) * 5
+/** XP needed to go from `level` to the next one: quick at first, then steadily slower. Any first run reaches level 2. */
+export const xpToNext = (level: number) => (level === 1 ? XP_RUN : Math.round((100 + 25 * (level - 2) + (level - 2) ** 2) / 5) * 5)
 /** Coins for reaching `level`. Small on purpose: runs, not levels, pay for the shop. */
 export const levelCoins = (level: number) => 5 + Math.floor(level / 5) * 5
 

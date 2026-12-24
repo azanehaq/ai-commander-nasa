@@ -30,7 +30,7 @@ export function DailyCard({ save, disabled, onPlay, className = '' }: { save: Sa
         <div className="min-w-0 flex-1">
           <div className="font-display text-sm font-bold text-white">DAILY STAR</div>
           <div className="truncate text-xs text-slate-400">
-            {done ? <>{me.name}: {save.daily.lastScore.toLocaleString()} pts · {'★'.repeat(save.daily.lastStars)}{'☆'.repeat(3 - save.daily.lastStars)}</>
+            {done ? <><span className="block truncate font-semibold text-cyan-200">{me.name}</span>{save.daily.lastScore.toLocaleString()} pts · {'★'.repeat(save.daily.lastStars)}{'☆'.repeat(3 - save.daily.lastStars)}</>
               : <>+{bonus} coins · 3★ +{DAILY_THREE_STAR_COINS} · same star for everyone</>}
           </div>
         </div>

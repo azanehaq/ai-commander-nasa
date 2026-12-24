@@ -27,7 +27,7 @@ function NameField({ value, onChange, autoFocus }: { value: string; onChange: (v
         <span className="shrink-0 text-sm text-slate-400">Commander</span>
         <input type="text" value={value} maxLength={NAME_MAX} autoComplete="off" spellCheck={false} aria-label="Your name" enterKeyHint="done"
           {...(autoFocus ? { 'data-autofocus': true } : {})} onChange={(e) => onChange(e.target.value)}
-          className="w-full min-w-0 bg-transparent py-2 text-base font-semibold text-white outline-none" />
+          className="w-full min-w-0 bg-transparent py-2 text-base font-semibold text-white !outline-none" />
       </label>
       <button type="button" onClick={() => onChange(randomName())} aria-label="Random name" title="Random name"
         className="flex w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-300/25 text-cyan-200 hover:bg-cyan-400/10"><Shuffle className="h-5 w-5" /></button>
@@ -59,7 +59,7 @@ export function NamePrompt({ open, onDone }: { open: boolean; onDone: (name: str
           <Problem show={bad} />
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Button type="button" variant="ghost" onClick={() => onDone(suggested)}>SKIP</Button>
-            <Button type="submit">SAVE</Button>
+            <Button type="submit" {...(mouse ? {} : { 'data-autofocus': true })}>SAVE</Button>
           </div>
           <p className="mt-3 text-center text-[11px] text-slate-400">Saved on this device only. You can change it in Settings.</p>
         </form>

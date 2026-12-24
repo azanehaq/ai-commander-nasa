@@ -58,7 +58,23 @@ input { -webkit-user-select: text; user-select: text; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* Results on a phone held sideways: score and level side by side, so a level-up is visible without scrolling. */
+@media (max-height: 500px) and (min-width: 700px) {
+  .results { max-width: 56rem; }
+  .results-top { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: center; }
+  .results-top > :only-child { grid-column: 1 / -1; }
+}
+
+/* Album card frames. Common: plain border. Rare: blue glow. Epic: gold with a light sweeping across. */
+.card-rare { border-color: #38bdf8; box-shadow: 0 0 12px 1px rgba(56, 189, 248, 0.55), inset 0 0 10px rgba(56, 189, 248, 0.25); }
+.card-epic { border-color: #fbbf24; box-shadow: 0 0 14px 2px rgba(251, 191, 36, 0.5), inset 0 0 12px rgba(251, 191, 36, 0.3); }
+.card-sheen { position: absolute; inset: 0; overflow: hidden; border-radius: 0.6rem; pointer-events: none; }
+.card-sheen::before { content: ""; position: absolute; inset: -20% auto -20% 0; width: 45%; transform: translateX(-160%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 236, 170, 0.5), transparent); animation: sheen 3.2s ease-in-out infinite; }
+@keyframes sheen { 0%, 35% { transform: translateX(-160%) skewX(-18deg) } 100% { transform: translateX(340%) skewX(-18deg) } }
+
 @media (prefers-reduced-motion: reduce) {
+  .card-sheen { display: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

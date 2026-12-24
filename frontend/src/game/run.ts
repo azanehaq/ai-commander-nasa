@@ -53,7 +53,7 @@ export function reward(r: RunStats, setup: RunSetup, firstRun: boolean): Reward 
   const add = (label: string, coins: number) => { if (coins) lines.push({ label, coins: Math.round(coins) }) }
 
   const planets = r.hits * COINS_PER_PLANET + r.perfects * COINS_PER_PERFECT
-  add(`${r.hits} planets${r.perfects ? `, ${r.perfects} perfect` : ''}`, planets)
+  add(`${r.hits} planet${r.hits === 1 ? '' : 's'}${r.perfects ? `, ${r.perfects} perfect` : ''}`, planets)
   if (antenna > 1) add(`Antenna x${antenna}`, planets * (antenna - 1))
   add('Survived the run', r.survived ? COINS_SURVIVED : 0)
   add(`${stars} star${stars === 1 ? '' : 's'}`, stars * COINS_PER_STAR)
