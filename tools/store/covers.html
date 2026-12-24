@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Draws the store covers in code. Rendered to PNG by store.mjs. Font: Orbitron (SIL Open Font License). -->
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=block" rel="stylesheet">
+<body style="margin:0;background:#000"><script>
+// ---- noise ----
+const hash = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295 }
+const s3 = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+const smooth = (a, b, v) => s3(clamp((v - a) / (b - a)))
+function noise(x, y, z) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = s3(x - X), v = s3(y - Y), w = s3(z - Z)
+  const l = (Z) => mix(mix(hash(X, Y, Z), hash(X + 1, Y, Z), u), mix(hash(X, Y + 1, Z), hash(X + 1, Y + 1, Z), u), v)
+  return mix(l(Z), l(Z + 1), w)
+}
+const fbm = (x, y, z, n = 5) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); x = x * 2.03 + 7.1; y = y * 2.03 + 3.7; z = z * 2.03 + 1.3; a *= 0.5 } return s }
+const ramp = (stops, t) => { t = clamp(t) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i; return stops[i].map((c, k) => mix(c, stops[i + 1][k], f)) }
+
+const THEMES = {
+  a: { star: [[150, 25, 0], [255, 105, 8], [255, 185, 45], [255, 246, 190]], glow: [255, 130, 25], sky: [[4, 6, 22], [16, 18, 62], [58, 22, 92]],
+    planet: [[8, 40, 82], [18, 112, 158], [70, 200, 215], [205, 250, 245]], air: [90, 230, 255], ring: null, line: '#38f3ff', title: ['#ffffff', '#ffe08a', '#ff9d1e'], edge: '#1a0633' },
+  b: { star: [[20, 50, 190], [60, 140, 255], [150, 215, 255], [250, 254, 255]], glow: [60, 130, 255], sky: [[3, 5, 20], [22, 12, 60], [96, 18, 92]],
+    planet: [[88, 18, 32], [196, 58, 34], [246, 142, 58], [255, 226, 160]], air: [255, 170, 90], ring: [[120, 60, 60], [255, 205, 140], [190, 120, 90], [255, 236, 200]], line: '#ffd23f', title: ['#ffffff', '#c9f4ff', '#3fb6ff'], edge: '#0a0630' },
+}
+// Positions as shares of width/height; R = share of the shorter side. `dip` = planet x, so the curve dips right under it.
+const LAYOUTS = {
+  landscape: { w: 1920, h: 1080, star: [0.79, 0.41, 0.40], planet: [0.722, 0.49, 0.15], line: [0.845, 0.105], font: 218, small: 66, x: 0.045, y: [0.355, 0.57], sy: 0.13, align: 'left' },
+  portrait: { w: 800, h: 1200, star: [0.52, 0.27, 0.42], planet: [0.36, 0.335, 0.16], line: [0.575, 0.062], font: 150, small: 50, x: 0.5, y: [0.838, 0.955], sy: 0.728, align: 'center' },
+  square: { w: 800, h: 800, star: [0.54, 0.185, 0.28], planet: [0.385, 0.225, 0.11], line: [0.495, 0.07], font: 146, small: 46, x: 0.5, y: [0.805, 0.965], sy: 0.65, align: 'center' },
+}
+
+window.render = async (layout, theme) => {
+  await Promise.all([document.fonts.load('900 100px Orbitron', 'A'), document.fonts.load('700 100px Orbitron', 'A')])
+  if (!document.fonts.check('900 100px Orbitron')) throw new Error('font missing')
+  const L = LAYOUTS[layout], T = THEMES[theme], { w, h } = L, m = Math.min(w, h)
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const x = c.getContext('2d'), img = x.createImageData(w, h), D = img.data
+  const [sx, sy, R] = [L.star[0] * w, L.star[1] * h, L.star[2] * m], [px, py, P] = [L.planet[0] * w, L.planet[1] * h, L.planet[2] * m]
+  const back = new Uint8ClampedArray(w * h) // where the ring passes behind the planet
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    // sky
+    const nx = i / m, ny = j / m
+    const neb = fbm(nx * 2.2 + 3, ny * 2.2, 1.5)
+    let col = ramp(T.sky, smooth(0.3, 0.75, neb) * 0.95)
+    // corona: rays around the star
+    const dx = i - sx, dy = j - sy, d = Math.hypot(dx, dy) / R, a = Math.atan2(dy, dx)
+    const ray = fbm(Math.cos(a) * 3.2 + 9, Math.sin(a) * 3.2 + 9, d * 0.55, 4)
+    const cor = Math.exp(-Math.max(0, d - 1) * (4.6 - 4.4 * ray)) * (0.55 + 0.9 * ray)
+    col = col.map((v, k) => v + T.glow[k] * cor * 0.95 + T.glow[k] * 0.10 / (0.4 + d))
+    if (d < 1.012) { // star surface
+      const z = Math.sqrt(Math.max(0, 1 - d * d)), X = dx / R, Y = dy / R
+      const q = fbm(X * 4, Y * 4, z * 4, 4), g = fbm(X * 9 + q * 4, Y * 9 + q * 4, z * 9, 5)
+      const cell = Math.pow(clamp((g - 0.22) * 1.9), 1.15), limb = Math.pow(z, 0.42)
+      const surf = ramp(T.star, 0.14 + 0.5 * limb + 0.5 * (cell - 0.42))
+      const k = smooth(1.012, 0.985, d)
+      col = col.map((v, n) => mix(v, surf[n], k))
+    }
+    // planet with a soft shadow gap, lit from the upper right, glowing atmosphere
+    const ex = (i - px) / P, ey = (j - py) / P, e = Math.hypot(ex, ey)
+    if (e >= 1 && e < 1.5) { const g = Math.exp(-(e - 1) * 16); col = col.map((v, k) => mix(v, T.air[k], g * 0.75)) }
+    if (e < 1.01) {
+      const z = Math.sqrt(Math.max(0, 1 - e * e)), tilt = 0.32
+      const bx = ex * Math.cos(tilt) + ey * Math.sin(tilt), by = -ex * Math.sin(tilt) + ey * Math.cos(tilt)
+      const warp = fbm(bx * 2.4 + 5, by * 5, z * 2.4, 5)
+      const band = fbm(2, by * 6.5 + warp * 1.7, 4, 4)
+      const light = clamp(0.24 + 0.95 * (ex * 0.55 - ey * 0.55 + z * 0.55))
+      const rim = Math.pow(1 - z, 2.6)
+      const s = ramp(T.planet, smooth(0.22, 0.75, band)).map((v, k) => v * light + T.air[k] * rim * (0.35 + 0.65 * light))
+      const k = smooth(1.01, 0.985, e)
+      col = col.map((v, n) => mix(v, s[n], k))
+    }
+    if (T.ring) {
+      const tilt = -0.36, rx = ex * Math.cos(tilt) + ey * Math.sin(tilt), ry = (-ex * Math.sin(tilt) + ey * Math.cos(tilt)) / 0.27, r = Math.hypot(rx, ry)
+      if (r > 1.35 && r < 2.15 && !(ry < 0 && e < 1)) {
+        const f = (r - 1.35) / 0.8, n = noise(f * 9, 3, 3) * 0.7 + noise(f * 17, 9, 1) * 0.3
+        const alpha = smooth(0, 0.05, f) * smooth(1, 0.94, f) * (Math.abs(f - 0.62) < 0.035 ? 0.1 : 0.72 + 0.28 * n)
+        const s = ramp(T.ring, n); col = col.map((v, k) => mix(v, s[k], alpha))
+      }
+    }
+    // darker behind the title, so it reads at any size
+    const shade = L.align === 'left' ? smooth(0.62, 0.1, i / w) * 0.45 : smooth(L.line[0] - 0.02, L.line[0] + 0.17, j / h) * 0.72
+    const o = (j * w + i) * 4
+    for (let k = 0; k < 3; k++) D[o + k] = col[k] * (1 - shade)
+    D[o + 3] = 255
+    back[j * w + i] = Math.min(255, d < 1.25 || e < 2.2 ? 255 : 0)
+  }
+  x.putImageData(img, 0, 0)
+  // small stars
+  let s = 77; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+  for (let n = 0; n < (w * h) / 5200; n++) {
+    const X = rnd() * w, Y = rnd() * h, r = 0.5 + Math.pow(rnd(), 5) * 2.8
+    if (back[Math.floor(Y) * w + Math.floor(X)]) continue
+    x.globalAlpha = 0.35 + rnd() * 0.65; x.fillStyle = '#fff'; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill()
+  }
+  x.globalAlpha = 1
+  // light curve: flat, then the planet's dip, right under the planet
+  const base = L.line[0] * h, depth = L.line[1] * h, half = P * 1.05
+  x.beginPath()
+  for (let i = -20; i <= w + 20; i += 2) {
+    const u = Math.abs(i - px) / half, dip = u < 0.55 ? 1 - 0.07 * (u / 0.55) ** 2 : 0.93 * (1 - smooth(0.55, 1, u))
+    const y = base + dip * depth + (noise(i / 13, 1, 5) - 0.5) * m * 0.018 * (1 - dip * 0.6)
+    i === -20 ? x.moveTo(i, y) : x.lineTo(i, y)
+  }
+  x.lineJoin = 'round'; x.globalCompositeOperation = 'lighter'
+  for (const [wd, al] of [[0.05, 0.10], [0.03, 0.18], [0.018, 0.38]]) { x.strokeStyle = T.line; x.globalAlpha = al; x.lineWidth = m * wd; x.shadowColor = T.line; x.shadowBlur = m * 0.03; x.stroke() }
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.shadowBlur = 0
+  x.strokeStyle = T.line; x.lineWidth = m * 0.0125; x.stroke()
+  x.strokeStyle = '#ffffff'; x.lineWidth = m * 0.0052; x.stroke()
+  const by = base + depth
+  const g = x.createRadialGradient(px, by, 0, px, by, m * 0.055); g.addColorStop(0, '#fff'); g.addColorStop(0.28, '#fff'); g.addColorStop(0.36, T.line + 'aa'); g.addColorStop(1, T.line + '00')
+  x.fillStyle = g; x.beginPath(); x.arc(px, by, m * 0.055, 0, 7); x.fill()
+  // title
+  x.textAlign = L.align; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'
+  const put = (str, y, size, weight, fill, sp) => {
+    x.font = `${weight} ${size}px Orbitron`; x.letterSpacing = `${sp}px`
+    const X = L.x * w + (L.align === 'center' ? sp / 2 : 0)
+    x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = size * 0.16; x.shadowOffsetY = size * 0.05
+    x.strokeStyle = T.edge; x.lineWidth = size * 0.17; x.strokeText(str, X, y)
+    x.shadowColor = 'transparent'; x.fillStyle = fill; x.fillText(str, X, y)
+  }
+  const big = (str, y) => { const f = x.createLinearGradient(0, y - L.font * 0.74, 0, y); T.title.forEach((c, i) => f.addColorStop([0.05, 0.5, 1][i], c)); put(str, y, L.font, 900, f, L.font * 0.005) }
+  put('AI COMMANDER', L.sy * h, L.small, 700, '#ffffff', L.small * 0.13)
+  big('PLANET', L.y[0] * h); big('HUNTER', L.y[1] * h)
+  return c.toDataURL('image/png')
+}
+</script></body>
