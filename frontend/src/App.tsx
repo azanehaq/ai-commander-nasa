@@ -5,11 +5,12 @@ import { setSoundEnabled } from './audio/sound'
 import { NamePrompt } from './components/Commander'
 import { Starfield } from './components/Starfield'
 import { nextStreak, today } from './game/daily'
+import type { NextGoal } from './game/nextGoal'
 import { settle, type RunReport } from './game/progress'
 import type { LaunchMod, RunSetup, RunStats } from './game/run'
 import { dailySetup, makeSetup } from './game/setup'
 import { loadSave, spend, writeSave, type Save } from './game/save'
-import { REWARDED_GAP_SECONDS } from './game/tuning'
+import { REWARDED_GAP_SECONDS, type Slot } from './game/tuning'
 import { canOfferRewarded, happytime, hasAccounts, isAdBusy, isPlatformMuted, showAd, watchPlatform } from './platform/crazygames'
 import { Hangar } from './screens/Hangar'
 import { LaunchSeq } from './screens/LaunchSeq'
@@ -17,7 +18,7 @@ import { Observe } from './screens/Observe'
 import { RunResults } from './screens/RunResults'
 
 type View =
-  | { screen: 'hangar' }
+  | { screen: 'hangar'; slot?: Slot }
   | { screen: 'launch'; setup: RunSetup }
   | { screen: 'observe'; setup: RunSetup }
   | { screen: 'results'; setup: RunSetup; report: RunReport; canDouble: boolean }
@@ -93,18 +94,26 @@ export default function App() {
     update({ ...save, album }, true)
   }
 
+  const handleGoal = (goal: NextGoal, sector: number) => {
+    if (goal.kind === 'upgrade') askName(() => setView({ screen: 'hangar', slot: goal.slot }))
+    else if (goal.kind === 'daily') askName(() => launchDaily())
+    else askName(() => startRun(() => setView({ screen: 'launch', setup: makeSetup(saveRef.current, sector) })))
+  }
+
   switch (view.screen) {
     case 'hangar':
-      return <><Starfield /><Hangar save={save} onChange={update} onLaunch={launch} onDaily={launchDaily} onSeen={seenCards}
+      return <><Starfield /><Hangar save={save} initialSlot={view.slot} onChange={update} onLaunch={launch} onDaily={launchDaily} onSeen={seenCards}
         onToggleSound={toggleSound} onToggleShake={toggleShake} /></>
     case 'launch':
       return <><Starfield /><LaunchSeq key={view.setup.seed + view.setup.mode} loadout={view.setup.loadout} paint={save.paint} seed={view.setup.seed}
-        short={view.setup.teach} allowEvent={!view.setup.teach && view.setup.mode === 'normal'} onDone={(mod) => launched(view.setup, mod)} /></>
+        short={view.setup.teach} allowEvent={!view.setup.teach && view.setup.mode === 'normal'} missions={view.setup.missions}
+        onDone={(mod) => launched(view.setup, mod)} /></>
     case 'observe':
       return <Observe setup={view.setup} sound={save.settings.sound && !muted} shake={save.settings.shake} onToggleSound={toggleSound}
         coins={save.coins} onSpend={payCoins} onDone={(stats, adOffered) => finished(view.setup, stats, adOffered)} />
     case 'results':
       return <><Starfield /><RunResults report={view.report} save={save} onDouble={view.canDouble ? () => doubleCoins(view.report) : undefined}
+        onGoal={(g) => handleGoal(g, view.setup.sector)}
         onUpgrade={() => askName(() => setView({ screen: 'hangar' }))}
         onAgain={() => askName(() => view.setup.mode === 'normal'
           ? startRun(() => setView({ screen: 'launch', setup: { ...makeSetup(saveRef.current, view.setup.sector), loadout: { ...view.setup.loadout } } }))

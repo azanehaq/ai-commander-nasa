@@ -1,10 +1,12 @@
 // What a finished run changes in the save: coins, album cards, milestones, daily streak rewards, rank-up.
 import { BY_KOI, PLANETS } from './album'
+import { evaluateMissions, type MissionProgress } from './missions'
 import { reward, type CoinLine, type Reward, type RunSetup, type RunStats } from './run'
 import { levelInfo, levelReward, runXp, type LevelReward } from './level'
 import type { Save } from './save'
 import {
   ALBUM_MILESTONES, DAILY_COMPLETE_COINS, DAILY_STREAK_CAP, DAILY_STREAK_COINS, DAILY_THREE_STAR_COINS, DUPLICATE_COINS,
+  MISSION_ALL_BONUS,
 } from './tuning'
 
 export interface RunReport {
@@ -13,6 +15,7 @@ export interface RunReport {
   sector: number
   mode: RunSetup['mode']
   isBest: boolean
+  prevBestScore: number
   xpBefore: number
   xpAfter: number
   levelUps: LevelReward[] // one per level gained, in order
@@ -22,14 +25,32 @@ export interface RunReport {
   rankUp: string | null
   streak: number
   albumOwned: number
+  missions: MissionProgress[]
+  missionsBonus: number
 }
 
 export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string): { save: Save; report: RunReport } {
   const firstRun = !save.firstRunDone
+  const prev = save.best[setup.sector]
+  const prevBestScore = prev?.score ?? 0
+  const missions = evaluateMissions(setup.missions ?? [], {
+    survived: stats.survived,
+    over: true,
+    hits: stats.hits,
+    perfects: stats.perfects,
+    bestCombo: stats.bestCombo,
+    outsmarted: stats.outsmarted,
+    lives: stats.livesLeft ?? (stats.survived ? 1 : 0),
+    slowUsed: stats.slowUsed ?? 0,
+    predicted: stats.predicted ?? 0,
+    wrongKinds: stats.wrongKinds ?? {},
+    found: stats.found,
+  })
   const base: RunReport = {
-    stats, sector: setup.sector, mode: setup.mode, isBest: false, xpBefore: save.xp, xpAfter: save.xp, levelUps: [],
+    stats, sector: setup.sector, mode: setup.mode, isBest: false, prevBestScore, xpBefore: save.xp, xpAfter: save.xp, levelUps: [],
     firstRun, newCards: [], milestone: null, rankUp: null, streak: save.daily.streak, albumOwned: Object.keys(save.album).length,
     reward: { stars: 0, starsWhy: [false, false, false], coins: 0, lines: [] },
+    missions, missionsBonus: 0,
   }
   if (setup.mode === 'practice') {
     const r = reward(stats, setup, false)
@@ -39,6 +60,15 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
   const r = reward(stats, setup, firstRun)
   const lines: CoinLine[] = [...r.lines]
   const add = (label: string, coins: number) => { if (coins) lines.push({ label, coins }) }
+
+  // Run missions rewards
+  const doneMissions = missions.filter((m) => m.status === 'done')
+  const missionCoins = doneMissions.reduce((a, m) => a + m.mission.coins, 0)
+  const missionXp = doneMissions.reduce((a, m) => a + m.mission.xp, 0)
+  const allDone = missions.length > 0 && doneMissions.length === missions.length
+  const missionsBonus = allDone ? MISSION_ALL_BONUS : 0
+  if (doneMissions.length > 0) add(`${doneMissions.length} mission${doneMissions.length === 1 ? '' : 's'} done`, missionCoins)
+  if (missionsBonus > 0) add('All 3 missions bonus!', missionsBonus)
 
   // Album: first hit of a planet = new card; known planets hit this run pay duplicate coins (once per planet per run)
   const album = { ...save.album }
@@ -67,7 +97,7 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
   }
 
   // Levels and ranks
-  const xpAfter = save.xp + runXp(stats, r.stars, setup.mode)
+  const xpAfter = save.xp + runXp(stats, r.stars, setup.mode) + missionXp
   const level = levelInfo(xpAfter).level
   const levelUps: LevelReward[] = []
   for (let l = save.levelRewarded + 1; l <= level; l++) levelUps.push(levelReward(l))
@@ -75,7 +105,6 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
   const rankUp = levelUps.filter((u) => u.rank).at(-1)?.rank ?? null
 
   const coins = Math.max(0, lines.reduce((a, l) => a + l.coins, 0))
-  const prev = save.best[setup.sector]
   const isBest = setup.mode === 'normal' && (!prev || stats.score > prev.score)
   const next: Save = {
     ...save,
@@ -85,6 +114,7 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
     careerScore: save.careerScore + stats.score,
     xp: xpAfter, levelRewarded: Math.max(save.levelRewarded, level),
     album, milestones,
+    missionsCompleted: save.missionsCompleted + doneMissions.length,
     best: setup.mode === 'normal'
       ? { ...save.best, [setup.sector]: { score: Math.max(prev?.score ?? 0, stats.score), stars: Math.max(prev?.stars ?? 0, r.stars) } }
       : save.best,
@@ -92,6 +122,9 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
   }
   return {
     save: next,
-    report: { ...base, reward: { ...r, coins, lines }, isBest, xpAfter, levelUps, newCards, milestone, rankUp, streak: save.daily.streak, albumOwned: owned },
+    report: {
+      ...base, reward: { ...r, coins, lines }, isBest, xpAfter, levelUps, newCards, milestone, rankUp,
+      streak: save.daily.streak, albumOwned: owned, missionsBonus,
+    },
   }
 }

@@ -7,7 +7,7 @@ import { MAX_SECTOR, OLD_RANK_SCORES, PAINTS, PRICES, RANKS, SLOTS, XP_RUN, type
 
 const SAVE_KEY = 'ai-commander-planet-hunter'
 const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 /** One album card. `at`: UTC day it was found. `seen`: opened in the album since it was found. */
 export interface CardState { at: string; seen: boolean; dupes: number }
@@ -38,6 +38,8 @@ export interface Save {
   name: string | null // commander name typed on this device; CrazyGames usernames are never stored
   nameAsked: boolean // the name question was answered or skipped
   paint: string // spacecraft paint id
+  // ---- added in version 4 ----
+  missionsCompleted: number
 }
 
 export function freshSave(): Save {
@@ -47,6 +49,7 @@ export function freshSave(): Save {
     settings: { sound: true, shake: true },
     album: {}, milestones: 0, daily: { lastPlayed: null, streak: 0, bestStreak: 0, lastScore: 0, lastStars: 0 },
     xp: 0, levelRewarded: 1, name: null, nameAsked: false, paint: PAINTS[0].id,
+    missionsCompleted: 0,
   }
 }
 
@@ -55,7 +58,7 @@ function migrate(raw: unknown): Save {
   const s = freshSave()
   if (!raw || typeof raw !== 'object') return s
   const r = raw as Partial<Save>
-  // v1 -> v2 added album, milestones and daily. v2 -> v3 replaced score ranks by levels, and added name and paint.
+  // v1 -> v2: album, milestones, daily. v2 -> v3: levels, name, paint. v3 -> v4: missionsCompleted.
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
   const tier = (v: unknown) => Math.max(0, Math.min(3, Math.floor(num(v, 0))))
   for (const slot of SLOTS) {
@@ -99,6 +102,9 @@ function migrate(raw: unknown): Save {
     const perRun = XP_RUN + 60 + Math.sqrt(s.careerScore / Math.max(1, s.runs)) // 60: typical planets and stars
     s.xp = Math.round(Math.max(s.runs * perRun, xpForLevel(RANKS[rank].minLevel)))
     s.levelRewarded = levelInfo(s.xp).level
+  }
+  if (v >= 4) {
+    s.missionsCompleted = Math.max(0, Math.floor(num(r.missionsCompleted, 0)))
   }
   return s
 }

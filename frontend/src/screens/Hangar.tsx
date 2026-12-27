@@ -16,13 +16,13 @@ import { MAX_SECTOR, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
 
 const ICON: Record<Slot, typeof Telescope> = { telescope: Telescope, camera: Camera, solar: Sun, antenna: Antenna, rocket: Rocket, orbit: Globe2 }
 
-export function Hangar({ save, onChange, onLaunch, onDaily, onSeen, onToggleSound, onToggleShake }: {
-  save: Save; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onDaily: () => void
+export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen, onToggleSound, onToggleShake }: {
+  save: Save; initialSlot?: Slot; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onDaily: () => void
   onSeen: (kois: string[]) => void; onToggleSound: () => void; onToggleShake: () => void
 }) {
   const [album, setAlbum] = useState(false)
   const hint = !save.hangarHintSeen
-  const [slot, setSlot] = useState<Slot>('telescope')
+  const [slot, setSlot] = useState<Slot>(initialSlot ?? 'telescope')
   const [flash, setFlash] = useState<string | null>(null)
   const [credits, setCredits] = useState(false)
   const [burst, setBurst] = useState(0)

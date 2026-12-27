@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, FastForward, Loader2, ShieldAlert } from 'lucide-react'
+import { CheckCircle2, FastForward, Loader2, ShieldAlert, Target } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { sfx, unlockAudio } from '../audio/sound'
 import { Panel } from '../components/kit'
 import { Rocket } from '../components/RocketArt'
 import { ShipPreview } from '../components/ShipPreview'
+import type { RunMission } from '../game/missions'
 import type { Loadout } from '../game/parts'
 import { makeRng } from '../game/rng'
 import type { LaunchMod } from '../game/run'
@@ -22,9 +23,10 @@ const EVENTS = {
   debris: { title: 'Space debris!', action: 'TAP TO DODGE', win: `Dodged! +${SHIELD_BONUS_COINS} coins`, lose: 'Debris hit: -1 slow-mo charge' },
 } as const
 
-export function LaunchSeq({ loadout, paint, seed, allowEvent, short, onDone }: {
+export function LaunchSeq({ loadout, paint, seed, allowEvent, short, missions, onDone }: {
   loadout: Loadout; paint: string; seed: number; allowEvent: boolean
   short: boolean // countdown and liftoff only: new players must be in the game quickly (CrazyGames requirement)
+  missions?: RunMission[]
   onDone: (mod: LaunchMod) => void
 }) {
   const reduce = useReducedMotion()
@@ -77,16 +79,16 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, short, onDone }: {
   const inSpace = step >= 2
   const ev = plan ? EVENTS[plan.kind] : null
   return (
-    <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-3 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))] pt-[var(--safe-area-inset-top,env(safe-area-inset-top))]"
+    <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-2.5 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))] pt-[var(--safe-area-inset-top,env(safe-area-inset-top))]"
       onPointerDown={(e) => { if (e.isPrimary) onTap() }}>
       <motion.div className="w-full max-w-2xl" animate={step === 0 && !reduce ? { x: [0, -6, 6, -5, 5, -3, 3, 0], y: [0, 2, -2, 2, -1, 1, 0, 0] } : { x: 0, y: 0 }}
         transition={{ duration: 0.6 }}>
-      <Panel className="relative h-[min(440px,72svh)] w-full overflow-hidden select-none">
+      <Panel className="relative h-[min(400px,62svh)] w-full overflow-hidden select-none">
         <motion.div className="absolute inset-0" animate={{ background: inSpace ? 'linear-gradient(#03050d,#070b1a)' : 'linear-gradient(#0b1a3a,#1e3a8a 70%,#7c2d12)' }} transition={{ duration: 1.2 }} />
         <AnimatePresence mode="wait">
           {!inSpace ? (
             <motion.div key="rocket" className="absolute inset-x-0 bottom-0 flex flex-col items-center" exit={{ opacity: 0 }}>
-              <motion.div animate={step >= 0 ? { y: -520 } : { y: 0 }} transition={{ duration: 1.8, ease: 'easeIn' }} className="flex origin-bottom scale-75 flex-col items-center sm:scale-100">
+              <motion.div animate={step >= 0 ? { y: -520 } : { y: 0 }} transition={{ duration: 1.8, ease: 'easeIn' }} className="flex origin-bottom scale-75 flex-col items-center sm:scale-100 [@media(max-height:500px)]:scale-[0.58]">
                 <Rocket heavy={Math.min(2, loadout.rocket)} />
                 {step >= 0 && (
                   <div className="relative -mt-3 flex justify-center">
@@ -107,7 +109,7 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, short, onDone }: {
             <motion.div key="space" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0">
               <div className="absolute -bottom-[340px] left-1/2 h-[480px] w-[480px] max-w-none -translate-x-1/2 rounded-full bg-gradient-to-t from-blue-900 via-blue-600 to-cyan-300 opacity-80 shadow-[0_0_80px_rgba(56,189,248,0.6)]" />
               <motion.div className="absolute inset-x-0 top-10 [@media(max-height:500px)]:top-8" initial={{ scale: 0.6 }} animate={{ scale: 1, y: [0, -6, 0] }} transition={{ y: { duration: 4, repeat: Infinity }, scale: { duration: 0.8 } }}>
-                <ShipPreview loadout={loadout} paint={paint} deployed={step >= 3} className="h-56 w-full sm:h-64 [@media(max-height:500px)]:h-36" />
+                <ShipPreview loadout={loadout} paint={paint} deployed={step >= 3} className="h-52 w-full sm:h-60 [@media(max-height:500px)]:h-32" />
               </motion.div>
             </motion.div>
           )}
@@ -116,7 +118,7 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, short, onDone }: {
         {step === -1 && (
           <div className="absolute left-1/4 top-[46%] z-10 -translate-x-1/2 -translate-y-1/2" aria-live="assertive">
             <motion.div key={count} initial={reduce ? false : { scale: 1.3 }} animate={{ scale: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }}
-              className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-amber-300 bg-space-950 font-display text-6xl font-black leading-none text-white sm:h-36 sm:w-36 sm:text-7xl">
+              className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-amber-300 bg-space-950 font-display text-5xl font-black leading-none text-white sm:h-32 sm:w-32 sm:text-6xl">
               {count > 0 ? count : 'GO'}
             </motion.div>
           </div>
@@ -149,6 +151,21 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, short, onDone }: {
         </AnimatePresence>
       </Panel>
       </motion.div>
+      {missions && missions.length > 0 && (
+        <div className="w-full max-w-2xl rounded-xl border border-cyan-300/20 bg-space-900/80 px-3 py-2 backdrop-blur" aria-label="Run missions">
+          <div className="mb-1 flex items-center gap-1.5 font-display text-[11px] font-bold tracking-wider text-cyan-300">
+            <Target className="h-3.5 w-3.5" /> RUN MISSIONS
+          </div>
+          <ul className="grid gap-1 sm:grid-cols-3">
+            {missions.map((m) => (
+              <li key={m.id} className="flex items-center gap-1.5 rounded-lg bg-space-800/70 px-2 py-1 text-xs text-slate-200">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" aria-hidden />
+                <span className="truncate">{m.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="flex items-center gap-1.5 text-sm text-slate-400">
         <FastForward className="h-4 w-4" />{event === 'live' ? 'Tap anywhere!' : 'Tap to skip'}
       </p>

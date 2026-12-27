@@ -102,7 +102,7 @@ export const XP_PER_STAR = 15
 export const XP_RUN = 40 // for playing at all, so a bad run still moves the bar
 export const XP_DAILY = 50 // scored Daily Star
 /** XP needed to go from `level` to the next one: quick at first, then steadily slower. Any first run reaches level 2. */
-export const xpToNext = (level: number) => (level === 1 ? XP_RUN : Math.round((100 + 25 * (level - 2) + (level - 2) ** 2) / 5) * 5)
+export const xpToNext = (level: number) => (level === 1 ? XP_RUN : Math.round((120 + 25 * (level - 2) + (level - 2) ** 2) / 5) * 5)
 /** Coins for reaching `level`. Small on purpose: runs, not levels, pay for the shop. */
 export const levelCoins = (level: number) => 5 + Math.floor(level / 5) * 5
 
@@ -164,3 +164,10 @@ export const DAILY_COMPLETE_COINS = 40 // finishing the daily run (all lives not
 export const DAILY_THREE_STAR_COINS = 40 // extra for 3 stars
 export const DAILY_STREAK_COINS = 10 // per day of streak...
 export const DAILY_STREAK_CAP = 7 // ...counting at most this many days
+
+// ---- run missions ----
+export const MISSION_COINS = [6, 10, 14, 18, 25] as const // coins per completed mission, by sector 1..5
+export const MISSION_XP = 10 // XP per completed mission
+export const MISSION_ALL_BONUS = 10 // extra coins for completing all 3 missions in one run
+export const MISSIONS_PER_RUN = 3
+

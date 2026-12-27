@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { Award, BookOpen, Clapperboard, Coins, Orbit, Rocket, Star, Wrench } from 'lucide-react'
+import { Award, BookOpen, CheckCircle2, Clapperboard, Coins, Orbit, Rocket, Sparkles, Star, Target, Wrench, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sfx } from '../audio/sound'
 import { Avatar, useCommander } from '../components/Commander'
@@ -9,6 +9,7 @@ import { LevelPanel, xpSeconds } from '../components/Level'
 import { CardFront } from '../components/PlanetCard'
 import { Sparkle } from '../components/Sparkle'
 import { BY_KOI, PLANETS } from '../game/album'
+import { computeNearMisses, computeNextGoal, type NextGoal } from '../game/nextGoal'
 import type { RunReport } from '../game/progress'
 import type { Save } from '../game/save'
 
@@ -36,8 +37,9 @@ function useCountUp(target: number, delay: number, reduce: boolean) {
   return n
 }
 
-export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
+export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal }: {
   report: RunReport; save: Save; onUpgrade: () => void; onAgain: () => void
+  onGoal?: (goal: NextGoal) => void
   /** Rewarded ad that doubles the coins; missing when no ad can be offered. Resolves true if the coins were paid. */
   onDouble?: () => Promise<boolean>
 }) {
@@ -52,6 +54,8 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
   const me = useCommander(save)
   const reduce = !!useReducedMotion()
   const shown = useCountUp(reward.coins, COUNT_START, reduce)
+  const nearMisses = computeNearMisses(report, save)
+  const nextGoal = computeNextGoal(report, save)
   // One sound per earned star, in step with their animation
   useEffect(() => {
     const timers = reward.starsWhy.map((got, i) => got ? setTimeout(() => sfx.select(), (0.3 + i * STAR_DELAY) * 1000) : 0)
@@ -68,6 +72,12 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
     return () => timers.forEach(clearTimeout)
   }, [report, cardsAt, celebrate, celebrateAt])
   const practice = report.mode === 'practice'
+
+  const triggerGoal = () => {
+    if (onGoal) { onGoal(nextGoal); return }
+    if (nextGoal.kind === 'upgrade') onUpgrade()
+    else onAgain()
+  }
 
   return (
     <main className="results safe-x mx-auto w-full max-w-xl pb-[calc(1.5rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] pt-[calc(1rem+var(--safe-area-inset-top,env(safe-area-inset-top)))]">
@@ -96,6 +106,54 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
 
       {!practice && <LevelPanel report={report} delay={COUNT_START} />}
       </div>
+
+      {nearMisses.length > 0 && (
+        <ul className="mt-3 space-y-1.5" aria-label="So close">
+          {nearMisses.map((nm) => (
+            <li key={nm.text} className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-center text-xs font-semibold ${
+              nm.tone === 'amber' ? 'border-amber-300/35 bg-amber-400/10 text-amber-100'
+                : nm.tone === 'emerald' ? 'border-emerald-300/35 bg-emerald-400/10 text-emerald-100'
+                : 'border-cyan-300/35 bg-cyan-400/10 text-cyan-100'
+            }`}>
+              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />{nm.text}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {report.missions.length > 0 && (
+        <Panel className="mt-3 p-3.5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="hud-label flex items-center gap-1.5"><Target className="h-3.5 w-3.5" /> Run Missions</span>
+            <span className="text-xs font-bold text-slate-300 tabular-nums">
+              {report.missions.filter((m) => m.status === 'done').length}/{report.missions.length} done
+            </span>
+          </div>
+          <ul className="space-y-1.5">
+            {report.missions.map(({ mission, current, target, status }) => (
+              <li key={mission.id} className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm ${
+                status === 'done' ? 'bg-emerald-500/15 text-emerald-100' : 'bg-space-800/60 text-slate-300'
+              }`}>
+                {status === 'done'
+                  ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-label="Completed" />
+                  : <XCircle className="h-4 w-4 shrink-0 text-slate-500" aria-label="Not completed" />}
+                <span className="min-w-0 flex-1 truncate">{mission.label}</span>
+                {!mission.hold && status !== 'done' && (
+                  <span className="shrink-0 text-xs tabular-nums text-slate-400">{Math.min(current, target)}/{target}</span>
+                )}
+                {!practice && (
+                  <span className={`shrink-0 text-xs font-semibold tabular-nums ${status === 'done' ? 'text-amber-200' : 'text-slate-500'}`}>
+                    +{mission.coins}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!practice && report.missionsBonus > 0 && (
+            <div className="mt-2 text-center text-xs font-bold text-amber-200">All 3 done! +{report.missionsBonus} bonus coins!</div>
+          )}
+        </Panel>
+      )}
 
       {celebrate && (
         <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : celebrateAt, type: 'spring' }}
@@ -157,9 +215,24 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain }: {
         </Panel>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="amber" className={`!py-4 ${report.firstRun ? 'next-action' : ''}`} onClick={onUpgrade}><Wrench className="h-5 w-5" /> UPGRADE</Button>
-        <Button className="!py-4" onClick={onAgain}><Rocket className="h-5 w-5" /> {report.mode === 'normal' ? 'LAUNCH AGAIN' : 'PRACTICE'}</Button>
+      {!practice && (
+        <div className="mt-4 rounded-2xl border border-cyan-300/35 bg-gradient-to-r from-cyan-500/15 to-blue-600/15 p-3.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Next goal</div>
+              <div className="font-display text-base font-bold text-white">{nextGoal.title}</div>
+              <div className="text-xs text-slate-300">{nextGoal.detail}</div>
+            </div>
+            <Button variant={nextGoal.kind === 'upgrade' ? 'amber' : 'primary'} className="w-full !py-3 next-action sm:w-auto" onClick={triggerGoal}>
+              {nextGoal.actionLabel}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button variant="ghost" className="!py-3.5" onClick={onUpgrade}><Wrench className="h-5 w-5" /> HANGAR</Button>
+        <Button variant="ghost" className="!py-3.5" onClick={onAgain}><Rocket className="h-5 w-5" /> {report.mode === 'normal' ? 'LAUNCH AGAIN' : 'PRACTICE'}</Button>
       </div>
 
       <CreditLine className="mt-5" />

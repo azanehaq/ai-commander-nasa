@@ -1,6 +1,8 @@
 // Glue between the hangar (loadout, sector), the launch event and the engine: run setup and run rewards.
 import type { RunConfig } from './engine'
+import type { RunMission } from './missions'
 import type { Loadout } from './parts'
+import type { Kind } from './signal'
 import {
   AI_OUTSMART_COINS, COIN_MUL, COINS_FIRST_RUN, COINS_PER_PERFECT, COINS_PER_PLANET, COINS_PER_STAR, COINS_SURVIVED,
   LIVES, LOOK_AHEAD, NOISE_MUL, SECTORS, SHIELD_BONUS_COINS, SLOW_CHARGES, SLOW_SECONDS, STAR_ACCURACY, STAR_COMBO,
@@ -16,6 +18,7 @@ export interface RunSetup {
   loadout: Loadout; sector: number; teach: boolean; aiHints: boolean; launch: LaunchMod; seed: number
   mode: RunMode; roster: string[]; day?: string
   bonusSlow: number // extra slow-motion charges from the commander level
+  missions?: RunMission[]
 }
 
 export function runConfig(s: RunSetup): RunConfig {
@@ -33,12 +36,14 @@ export function runConfig(s: RunSetup): RunConfig {
     aiHints: s.aiHints,
     roster: s.roster,
     label: s.mode === 'normal' ? undefined : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE',
+    missions: s.missions,
   }
 }
 
 export interface RunStats {
   survived: boolean; score: number; hits: number; perfects: number; planetsSeen: number; wrongTaps: number
   accuracy: number; bestCombo: number; outsmarted: number; found: string[]
+  livesLeft?: number; slowUsed?: number; predicted?: number; wrongKinds?: Partial<Record<Kind | 'none', number>>
 }
 
 export interface CoinLine { label: string; coins: number }

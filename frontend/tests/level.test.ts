@@ -52,7 +52,7 @@ describe('old saves', () => {
   it('keeps the rank and pays nothing twice', () => {
     for (const [careerScore, rank] of [[0, 'Cadet'], [15_000, 'Explorer'], [70_000, 'Mission Specialist'], [200_000, 'Elite Commander']] as const) {
       const s = load({ version: 2, careerScore, runs: 6, coins: 321, firstRunDone: true, album: { 'K00830.01': { at: '2026-12-20', seen: true, dupes: 1 } } })
-      expect(s.version).toBe(3)
+      expect(s.version).toBe(4)
       expect(s.coins).toBe(321)
       expect(Object.keys(s.album)).toEqual(['K00830.01'])
       expect(rankFor(levelInfo(s.xp).level).name).toBe(rank)

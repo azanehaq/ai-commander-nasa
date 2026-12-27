@@ -1,5 +1,6 @@
 // TRANSIT game rules. No React, no DOM, no network: call update(dt) every frame and tap() on input.
 // A run is configured by the sector and the equipped parts (see runConfig in run.ts).
+import { evaluateMissions, type MissionProgress, type MissionSnapshot, type RunMission } from './missions'
 import { makeRng, type Rng } from './rng'
 import { DURATION_U, makeEvent, makeNoise, type Curve, type Kind, type SignalEvent } from './signal'
 import {
@@ -13,7 +14,7 @@ const NEAR = 0.38 // outside GOOD but this close = "too early / too late": break
 const HITS_PER_MULTIPLIER = 4
 const MAX_MULTIPLIER = 5
 
-export type Sound = 'perfect' | 'good' | 'miss' | 'wrong' | 'over' | 'complete' | 'slow' | 'bonus' | 'whoosh'
+export type Sound = 'perfect' | 'good' | 'miss' | 'wrong' | 'over' | 'complete' | 'slow' | 'bonus' | 'whoosh' | 'mission'
 /** Extra detail for a sound: the combo count for hits, the trap kind (or 'none') for wrong taps. */
 export type SoundDetail = number | Kind | 'none' | undefined
 interface Hit { at: number; perfect: boolean; name: string | null }
@@ -34,6 +35,8 @@ export interface RunConfig {
   roster?: string[]
   /** HUD label instead of "SECTOR n" (e.g. the daily star). */
   label?: string
+  /** Optional run missions to track live during the run. */
+  missions?: RunMission[]
 }
 
 const WRONG_TEXT: Record<Exclude<Kind, 'planet'>, [string, string]> = {
@@ -60,6 +63,9 @@ export class Engine {
   planetsSeen = 0
   wrongTaps = 0
   outsmarted = 0
+  slowUsed = 0
+  predicted = 0
+  wrongKinds: Partial<Record<Kind | 'none', number>> = {}
   /** KOIs of planets hit this run, in order (may repeat). */
   found: string[] = []
   over: 'lost' | 'complete' | null = null
@@ -76,6 +82,8 @@ export class Engine {
   readonly practiceSeconds: number
   readonly sector: Sector
   readonly label: string
+  readonly missions: RunMission[]
+  private missionDone = new Set<string>()
   // slow motion (real seconds)
   slowCharges: number
   slowLeft = 0
@@ -109,6 +117,7 @@ export class Engine {
     this.practiceSeconds = cfg.teach ? PRACTICE_SECONDS : 0
     this.sector = cfg.sector
     this.label = cfg.label ?? `SECTOR ${cfg.sector.id}`
+    this.missions = cfg.missions ?? []
     this.lookAhead = cfg.lookAhead
     this.noiseMul = cfg.noiseMul * cfg.sector.noise
     this.lives = this.maxLives = cfg.lives
@@ -191,9 +200,41 @@ export class Engine {
   slow(): boolean {
     if (this.over || this.slowCharges <= 0 || this.slowLeft > 0 || this.slowCooldown > 0) return false
     this.slowCharges--
+    this.slowUsed++
     this.slowLeft = this.slowSeconds
     this.play('slow')
     return true
+  }
+
+  /** Live snapshot for mission evaluation and final run stats. */
+  missionSnapshot(): MissionSnapshot {
+    return {
+      survived: this.over === 'complete',
+      over: this.over !== null,
+      hits: this.hits,
+      perfects: this.perfects,
+      bestCombo: this.bestCombo,
+      outsmarted: this.outsmarted,
+      lives: this.lives,
+      slowUsed: this.slowUsed,
+      predicted: this.predicted,
+      wrongKinds: { ...this.wrongKinds },
+      found: this.found,
+    }
+  }
+
+  missionStatus(): MissionProgress[] {
+    return evaluateMissions(this.missions, this.missionSnapshot())
+  }
+
+  private checkMissions() {
+    if (!this.missions.length) return
+    for (const mp of this.missionStatus()) {
+      if (!mp.mission.hold && mp.status === 'done' && !this.missionDone.has(mp.mission.id)) {
+        this.missionDone.add(mp.mission.id)
+        this.play('mission')
+      }
+    }
   }
 
   /** Continues a lost run with a few lives. Only the player's state changes: the curve ahead stays the same. */
@@ -241,6 +282,7 @@ export class Engine {
         planet.hint.judged = true
         if (!planet.hint.planet) this.outsmart()
       }
+      this.checkMissions()
       return
     }
 
@@ -272,11 +314,13 @@ export class Engine {
     this.score += AI_OUTSMART_POINTS
     this.say('YOU BEAT THE AI', 'ai', `+${AI_OUTSMART_POINTS} bonus`)
     this.play('bonus')
+    this.checkMissions()
   }
 
   private wrong(text: string, sub: string, kind: Kind | 'none') {
     this.combo = 0
     this.wrongTaps++
+    this.wrongKinds[kind] = (this.wrongKinds[kind] ?? 0) + 1
     this.lastWrongAt = this.t
     this.deafUntilT = this.t + 0.5
     if (this.safe) {

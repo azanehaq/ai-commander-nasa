@@ -1,9 +1,10 @@
-import { Clapperboard, Coins } from 'lucide-react'
+import { Check, Clapperboard, Coins, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/kit'
 import { sfx, unlockAudio } from '../audio/sound'
 import curves from '../data/curves.json'
 import { Engine, type Sound, type SoundDetail } from '../game/engine'
+import type { MissionProgress } from '../game/missions'
 import { draw, prewarm } from '../game/renderer'
 import { runConfig, type RunSetup, type RunStats } from '../game/run'
 import type { Curve } from '../game/signal'
@@ -13,7 +14,7 @@ import { canOfferRewarded, isAdBusy, setGameplay, showAd, watchPlatform } from '
 const SOUNDS: Record<Sound, (d: SoundDetail) => void> = {
   perfect: (d) => sfx.hit(typeof d === 'number' ? d : 1, true), good: (d) => sfx.hit(typeof d === 'number' ? d : 1, false),
   miss: sfx.deploy, wrong: (d) => sfx.trap(typeof d === 'string' ? d : 'none'), over: sfx.failure, complete: sfx.success,
-  slow: sfx.scan, bonus: sfx.go, whoosh: sfx.whoosh,
+  slow: sfx.scan, bonus: sfx.go, whoosh: sfx.whoosh, mission: sfx.mission,
 }
 const FREEZE_MS = 60
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -40,6 +41,7 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
   canPayRef.current = coins >= price
   doneRef.current = onDone
   const [slowLabel, setSlowLabel] = useState('')
+  const [missions, setMissions] = useState<MissionProgress[]>([])
   const [offer, setOffer] = useState<Offer | null>(null)
   const loopRef = useRef({ revive: () => {}, finish: () => {} })
 
@@ -47,7 +49,7 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
   useEffect(() => {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d', { alpha: false })!
-    let w = 0, h = 0, raf = 0, last = performance.now(), overAt = 0, paused = false, label = '', freezeUntil = 0
+    let w = 0, h = 0, raf = 0, last = performance.now(), overAt = 0, paused = false, label = '', missionKey = '', freezeUntil = 0
     let seenHit: unknown = null, offered = false, adOffered = false, choosing = false
     const reduce = reducedMotion()
     const game = new Engine(curves as Curve[], runConfig(setup), (s, d) => SOUNDS[s](d))
@@ -73,6 +75,7 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
         survived: game.over === 'complete', score: game.score, hits: game.hits, perfects: game.perfects,
         planetsSeen: game.planetsSeen, wrongTaps: game.wrongTaps, accuracy: game.accuracy, bestCombo: game.bestCombo,
         outsmarted: game.outsmarted, found: game.found,
+        livesLeft: game.lives, slowUsed: game.slowUsed, predicted: game.predicted, wrongKinds: { ...game.wrongKinds },
       }, adOffered)
     }
     const revive = () => {
@@ -88,6 +91,14 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
       const ad = canOfferRewarded(REWARDED_GAP_SECONDS) && performance.now() - lastAdOfferAt > REWARDED_GAP_SECONDS * 1000
       return ad || canPayRef.current ? { ad: ad ? 'yes' : 'no' } : null
     }
+
+    const syncMissions = () => {
+      if (!game.missions.length) return
+      const ms = game.missionStatus()
+      const key = ms.map((m) => `${m.current}:${m.status}`).join('|')
+      if (key !== missionKey) { missionKey = key; setMissions(ms) }
+    }
+    syncMissions()
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -114,6 +125,7 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
       if (w && h) draw(ctx, w, h, game, { paused, shake: shakeRef.current && !reduce })
       const next = slowText()
       if (next !== label) { label = next; setSlowLabel(next) }
+      syncMissions()
     }
 
     const press = (stamp: number) => {
@@ -179,6 +191,21 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
         onClick={(e) => { e.currentTarget.blur(); onToggleSound() }}>
         {sound ? 'Sound on' : 'Sound off'}
       </button>
+      {missions.length > 0 && (
+        <ul className="play-missions" aria-label="Run missions">
+          {missions.map(({ mission, current, target, status }) => (
+            <li key={mission.id} className={`play-mission ${status}`}>
+              {status === 'done' ? <Check className="h-3 w-3 shrink-0" aria-hidden />
+                : status === 'fail' ? <X className="h-3 w-3 shrink-0" aria-hidden />
+                : <span className="play-mission-dot" aria-hidden />}
+              <span className="truncate">{mission.short}</span>
+              {!mission.hold && status === 'active' && (
+                <span className="tabular-nums opacity-80">{Math.min(current, target)}/{target}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <button type="button" className={`play-slow ${slowReady ? 'ready' : ''}`} aria-label="Slow motion (S key)"
         onPointerDown={(e) => { e.preventDefault(); unlockAudio(); gameRef.current?.slow() }}>
         {slowLabel}<span className="play-slow-key">S</span>
