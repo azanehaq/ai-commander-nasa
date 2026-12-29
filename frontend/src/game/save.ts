@@ -2,19 +2,29 @@
 import { cloudStore } from '../platform/crazygames'
 import { STARTER, type Loadout } from './parts'
 import { NODE_BY_ID, NODES } from './campaign'
+import type { DailyMissionState } from './dailyMissions'
 import { levelInfo, paintUnlocked, xpForLevel } from './level'
 import { cleanName } from './name'
+import type { WeeklyState } from './weekly'
 import { MAX_SECTOR, OLD_RANK_SCORES, PAINTS, PRICES, RANKS, SLOTS, XP_RUN, type Slot } from './tuning'
 
 const SAVE_KEY = 'ai-commander-planet-hunter'
 const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 /** One album card. `at`: UTC day it was found. `seen`: opened in the album since it was found. */
 export interface CardState { at: string; seen: boolean; dupes: number }
 export interface DailyState { lastPlayed: string | null; streak: number; bestStreak: number; lastScore: number; lastStars: number }
 
 export interface SectorBest { score: number; stars: number }
+
+/** Counters over all runs, for achievements and daily missions. */
+export interface LifetimeStats {
+  planets: number; perfects: number; outsmarted: number; bestCombo: number; bestScore: number
+  lasted: number // runs that lasted at least NODE_CLEAR_SECONDS
+  dailies: number; weeklies: number; chests: number
+}
+const NO_STATS: LifetimeStats = { planets: 0, perfects: 0, outsmarted: 0, bestCombo: 0, bestScore: 0, lasted: 0, dailies: 0, weeklies: 0, chests: 0 }
 
 export interface Save {
   version: typeof SAVE_VERSION
@@ -47,6 +57,11 @@ export interface Save {
   // ---- added in version 6 ----
   nodes: Record<string, SectorBest> // star map: best score and stars per star
   selectedNode: string | null // picked on the map; null = the next one
+  // ---- added in version 7 ----
+  stats: LifetimeStats
+  achievements: string[] // ids already paid
+  dailyMissions: DailyMissionState
+  weekly: WeeklyState
 }
 
 export function freshSave(): Save {
@@ -59,6 +74,7 @@ export function freshSave(): Save {
     missionsCompleted: 0,
     gapHintSeen: false, predictedTotal: 0,
     nodes: {}, selectedNode: null,
+    stats: { ...NO_STATS }, achievements: [], dailyMissions: { day: '', start: [], claimed: false }, weekly: { week: '', score: 0, stars: 0 },
   }
 }
 
@@ -69,6 +85,7 @@ function migrate(raw: unknown): Save {
   const r = raw as Partial<Save>
   // v1->v2: album/milestones/daily. v2->v3: levels/name/paint. v3->v4: missionsCompleted. v4->v5: gapHintSeen/predictedTotal.
   // v5->v6: star map; a sector already survived counts as cleared up to its boss.
+  // v6->v7: lifetime stats, achievements, daily missions, weekly star. Stats start from what the old save can prove.
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
   const tier = (v: unknown) => Math.max(0, Math.min(3, Math.floor(num(v, 0))))
   for (const slot of SLOTS) {
@@ -108,6 +125,19 @@ function migrate(raw: unknown): Save {
       streak: Math.max(0, Math.floor(num(d?.streak, 0))), bestStreak: Math.max(0, Math.floor(num(d?.bestStreak, 0))),
       lastScore: Math.max(0, num(d?.lastScore, 0)), lastStars: Math.max(0, Math.floor(num(d?.lastStars, 0))),
     }
+  }
+  if (v >= 7) {
+    for (const k of Object.keys(NO_STATS) as (keyof LifetimeStats)[]) s.stats[k] = Math.max(0, num(r.stats?.[k], 0))
+    s.achievements = Array.isArray(r.achievements) ? r.achievements.filter((a) => typeof a === 'string') : []
+    const m = r.dailyMissions
+    if (m && Array.isArray(m.start)) s.dailyMissions = { day: String(m.day), start: m.start.map((n) => num(n, 0)), claimed: !!m.claimed }
+    if (r.weekly) s.weekly = { week: String(r.weekly.week), score: Math.max(0, num(r.weekly.score, 0)), stars: Math.max(0, Math.min(3, num(r.weekly.stars, 0))) }
+  } else {
+    const best = Object.values(s.best)
+    s.stats.planets = Object.values(s.album).reduce((a, c) => a + 1 + c.dupes, 0)
+    s.stats.bestScore = Math.max(0, s.daily.lastScore, ...best.map((b) => num(b?.score, 0)))
+    s.stats.bestCombo = v < 6 && best.some((b) => b?.stars === 3) ? 10 : 0 // three stars needed a combo of 10 back then
+    s.stats.dailies = s.daily.bestStreak
   }
   if (v >= 3) {
     s.xp = Math.max(0, num(r.xp, 0))

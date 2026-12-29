@@ -15,6 +15,15 @@ export const today = () => dayOf(now())
 const prevDay = (day: string) => dayOf(Date.parse(`${day}T00:00:00Z`) - DAY_MS)
 export const msToNextDay = () => DAY_MS - (now() % DAY_MS)
 
+/** ISO week of a UTC day, like 2027-W05: weeks start on Monday and belong to the year of their Thursday. */
+export function weekId(day = today()): string {
+  const d = new Date(`${day}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7))
+  const week = Math.ceil(((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY_MS + 1) / 7)
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+export const daysToNextWeek = () => 7 - ((new Date(now()).getUTCDay() + 6) % 7)
+
 export function daySeed(day: string): number {
   let h = 2166136261
   for (const ch of `daily-star:${day}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)

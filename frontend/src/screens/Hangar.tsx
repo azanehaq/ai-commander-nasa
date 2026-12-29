@@ -1,10 +1,11 @@
-import { Antenna, BookOpen, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Map as MapIcon, Rocket, Sun, Telescope, Volume2, VolumeX, Wrench, XCircle } from 'lucide-react'
+import { Antenna, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Map as MapIcon, Rocket, Sun, Target, Telescope, Volume2, VolumeX, Wrench, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditsPanel } from '../components/Credits'
 import { CommanderStrip } from '../components/CommanderStrip'
-import { DailyCard } from '../components/DailyCard'
-import { PLANETS } from '../game/album'
+import { dailyProgress } from '../game/dailyMissions'
+import { Achievements } from './Achievements'
+import { MissionControl } from './MissionControl'
 import { Album } from './Album'
 import { StarMap } from './StarMap'
 import { Button, Panel } from '../components/kit'
@@ -16,17 +17,19 @@ import { effectText, evaluate, partStats, price, SLOT_INFO } from '../game/parts
 import { buy, equip, type Save } from '../game/save'
 import { MAX_SECTOR, SLOTS, TIERS, type Slot } from '../game/tuning'
 
-type Tab = 'map' | 'shop'
+type Tab = 'home' | 'map' | 'shop'
 const TABS: { id: Tab; label: string; Icon: typeof Telescope }[] = [
-  { id: 'map', label: 'STAR MAP', Icon: MapIcon }, { id: 'shop', label: 'SHIP SHOP', Icon: Wrench },
+  { id: 'home', label: 'MISSION CONTROL', Icon: Target }, { id: 'map', label: 'STAR MAP', Icon: MapIcon }, { id: 'shop', label: 'SHIP SHOP', Icon: Wrench },
 ]
 const ICON: Record<Slot, typeof Telescope> = { telescope: Telescope, camera: Camera, solar: Sun, antenna: Antenna, rocket: Rocket, orbit: Globe2 }
 
-export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen, onToggleSound, onToggleShake }: {
-  save: Save; initialSlot?: Slot; onChange: (s: Save, persist?: boolean) => void; onLaunch: (node: string) => void; onDaily: () => void
+export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onWeekly, onChest, onSeen, onToggleSound, onToggleShake }: {
+  save: Save; initialSlot?: Slot; onChange: (s: Save, persist?: boolean) => void; onLaunch: (node: string) => void; onDaily: () => void; onWeekly: () => void; onChest: () => boolean
   onSeen: (kois: string[]) => void; onToggleSound: () => void; onToggleShake: () => void
 }) {
   const [album, setAlbum] = useState(false)
+  const [trophies, setTrophies] = useState(false)
+  const [chestBurst, setChestBurst] = useState(0)
   const hint = !save.hangarHintSeen
   const [slot, setSlot] = useState<Slot>(initialSlot ?? 'telescope')
   const [flash, setFlash] = useState<string | null>(null)
@@ -35,13 +38,13 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
   const ev = evaluate(save.equipped)
   const node = chosenNode(save)
   const sectorOk = node.sector <= MAX_SECTOR[save.equipped.rocket]
-  const [tab, setTab] = useState<Tab>(initialSlot || hint ? 'shop' : 'map')
+  const [tab, setTab] = useState<Tab>(initialSlot || hint ? 'shop' : 'home')
   const reason = ev.reason ?? (sectorOk ? null : `Sector ${node.sector} needs the ${SLOT_INFO.rocket.tiers[MAX_SECTOR.findIndex((m) => m >= node.sector)]} equipped.`)
   const info = SLOT_INFO[slot]
-  const cards = Object.keys(save.album).length
-  const unseen = Object.values(save.album).filter((c) => !c.seen).length
-
+  const chestReady = dailyProgress(save).ready
   if (album) return <Album save={save} onClose={(seen) => { setAlbum(false); if (seen.length) onSeen(seen) }} />
+
+  if (trophies) return <Achievements save={save} onClose={() => setTrophies(false)} />
 
   const doBuy = (s: Slot) => {
     const next = buy(save, s)
@@ -80,7 +83,6 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
           {save.settings.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </button>
       </header>
-      <CommanderStrip save={save} />
 
       {hint && (
         <div className="mb-3 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-center font-display text-base font-bold text-amber-100" role="status">
@@ -93,29 +95,25 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
         </div>
       )}
 
-      {save.firstRunDone && !hint && (
-        <div className="mb-3 grid grid-cols-[96px_minmax(0,1fr)] gap-2 sm:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[200px_minmax(0,1fr)] [&>*]:min-w-0">
-          <button onClick={() => { sfx.click(); setAlbum(true) }} aria-label={`Planet album, ${cards} of ${PLANETS.length} cards${unseen ? `, ${unseen} new` : ''}`}
-            className="relative flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-cyan-300/20 bg-space-800/70 p-2 text-cyan-100 hover:bg-cyan-400/10">
-            {unseen > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-black text-space-900">NEW {unseen}</span>}
-            <BookOpen className="h-6 w-6" />
-            <span className="font-display text-xs font-bold">ALBUM</span>
-            <span className="font-display text-sm font-black tabular-nums text-white">{cards}<span className="text-slate-500">/{PLANETS.length}</span></span>
-          </button>
-          <DailyCard save={save} disabled={ev.reason} onPlay={onDaily} />
-        </div>
-      )}
-
-      <nav className="mb-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-space-900/70 p-1.5" role="tablist" aria-label="Hangar">
+      <nav className="mb-3 grid grid-cols-3 gap-1.5 rounded-2xl bg-space-900/70 p-1.5" role="tablist" aria-label="Hangar">
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => { sfx.click(); setTab(id) }}
             className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl font-display text-xs font-bold tracking-wide transition sm:text-sm ${tab === id ? 'bg-cyan-400/20 text-white ring-1 ring-cyan-400' : 'text-slate-400 hover:text-slate-200'}`}>
-            <Icon className="h-4 w-4 shrink-0" />{label}
+            <Icon className="h-4 w-4 shrink-0" />{id === 'home' ? <><span className="sm:hidden">HOME</span><span className="hidden sm:inline">MISSION CONTROL</span></> : label}
+            {id === 'home' && tab !== 'home' && chestReady && <span className="h-2.5 w-2.5 rounded-full bg-amber-400" role="img" aria-label="Chest ready" />}
           </button>
         ))}
       </nav>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px] [&>*]:min-w-0">
+        {tab === 'home' && (
+          <div>
+            <CommanderStrip save={save} />
+            <MissionControl save={save} blocked={ev.reason} chestBurst={chestBurst} onDaily={onDaily} onWeekly={onWeekly}
+              onChest={() => { if (onChest()) { sfx.chest(); setChestBurst((b) => b + 1) } }}
+              onAlbum={() => setAlbum(true)} onAchievements={() => setTrophies(true)} onMap={() => setTab('map')} onShop={(s) => { setSlot(s); setTab('shop') }} />
+          </div>
+        )}
         {tab === 'map' && <StarMap key={node.sector} save={save} selected={node} onSelect={pickNode} />}
         <div className={tab === 'shop' ? '' : 'hidden'}>
           {/* Spacecraft + checks (phones: compact, on top) */}
@@ -194,6 +192,8 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
 
         {/* Desktop side panel */}
         <div className="hidden lg:sticky lg:top-4 lg:block lg:self-start">
+          <div className="mb-3">{launchButton}</div>
+          {reason && <p className="mb-3 text-center text-sm text-rose-300">{reason}</p>}
           <Panel className="relative p-4">
             <Sparkle burst={burst} />
             <div className="hud-label">Your spacecraft</div>
@@ -201,8 +201,6 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
             <Checks ev={ev} />
             <PaintPicker save={save} onPick={pickPaint} />
           </Panel>
-          <div className="mt-4">{launchButton}</div>
-          {reason && <p className="mt-2 text-center text-sm text-rose-300">{reason}</p>}
         </div>
       </div>
 

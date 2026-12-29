@@ -12,11 +12,12 @@ import {
 /** Outcome of the optional launch quick event. */
 export type LaunchMod = { kind: 'storm' | 'debris'; success: boolean } | null
 
-/** normal: hangar run. daily: today's scored Daily Star. practice: Daily Star replay, no rewards. */
-export type RunMode = 'normal' | 'daily' | 'practice'
+/** normal: hangar run. daily: today's scored Daily Star. practice: Daily Star replay, no rewards. weekly: the week's event. */
+export type RunMode = 'normal' | 'daily' | 'practice' | 'weekly'
 export interface RunSetup {
   loadout: Loadout; sector: number; teach: boolean; aiHints: boolean; launch: LaunchMod; seed: number
-  mode: RunMode; roster: string[]; day?: string
+  mode: RunMode; roster: string[]
+  day?: string // UTC day of a Daily Star, ISO week of a weekly star
   bonusSlow: number // extra slow-motion charges from the commander level
   missions?: RunMission[]
   gapHintSeen?: boolean
@@ -39,7 +40,7 @@ export function runConfig(s: RunSetup): RunConfig {
     slowSeconds: SLOW_SECONDS[l.orbit],
     aiHints: s.aiHints,
     roster: s.roster,
-    label: s.label ?? (s.mode === 'normal' ? undefined : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE'),
+    label: s.label ?? (s.mode === 'normal' ? undefined : s.mode === 'weekly' ? 'WEEKLY STAR' : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE'),
     missions: s.missions,
     gapHintSeen: s.gapHintSeen,
     mods: s.mods,
@@ -58,7 +59,7 @@ export interface Reward { stars: number; starsWhy: [boolean, boolean, boolean]; 
 /** The three stars. On the star map: last a minute (a boss: survive); survive with 2 missions or good accuracy; survive with every mission. */
 function starsWhy(r: RunStats, setup: RunSetup, missionsDone: number): [boolean, boolean, boolean] {
   const accurate = r.planetsSeen > 0 && r.accuracy >= NODE_STAR_ACCURACY
-  if (setup.node) return [r.survived || (!setup.mods?.boss && (r.seconds ?? 0) >= NODE_CLEAR_SECONDS), r.survived && (missionsDone >= 2 || accurate), r.survived && missionsDone >= MISSIONS_PER_RUN]
+  if (setup.node || setup.mode === 'weekly') return [r.survived || (!setup.mods?.boss && (r.seconds ?? 0) >= NODE_CLEAR_SECONDS), r.survived && (missionsDone >= 2 || accurate), r.survived && missionsDone >= MISSIONS_PER_RUN]
   return [r.survived, r.planetsSeen > 0 && r.accuracy >= STAR_ACCURACY, r.bestCombo >= STAR_COMBO]
 }
 

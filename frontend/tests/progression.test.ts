@@ -2,6 +2,9 @@
 // `npm run simulate` prints the tables.
 import { describe, expect, it } from 'vitest'
 import curves from '../src/data/curves.json'
+import { award } from '../src/game/achievements'
+import { weekId } from '../src/game/daily'
+import { openChest, rollDay } from '../src/game/dailyMissions'
 import { bossBeaten, nextNode, starsTotal } from '../src/game/campaign'
 import { Engine } from '../src/game/engine'
 import { levelInfo, rankFor } from '../src/game/level'
@@ -10,7 +13,7 @@ import { settle } from '../src/game/progress'
 import { makeRng } from '../src/game/rng'
 import { runConfig, type RunSetup, type RunStats } from '../src/game/run'
 import { buy, freshSave, spend, type Save } from '../src/game/save'
-import { dailySetup, makeSetup, nodeSetup } from '../src/game/setup'
+import { dailySetup, makeSetup, nodeSetup, weeklySetup } from '../src/game/setup'
 import type { Curve, SignalEvent } from '../src/game/signal'
 import { PRICES, REVIVE_COINS, REVIVE_LIVES, SECTORS, SLOTS } from '../src/game/tuning'
 
@@ -43,24 +46,28 @@ function shop(save: Save): Save {
   }
 }
 
-interface Row { level: number; earned: number; levelCoins: number; sector: number; parts: number; score: number; missions: number; boss1: boolean; rocket2: boolean; survived: boolean; stars: number }
-/** One player's first `runs` runs along the star map, with a Daily Star every 5th run (about one per sitting). */
+interface Row { level: number; earned: number; levelCoins: number; sector: number; parts: number; score: number; missions: number; boss1: boolean; rocket2: boolean; survived: boolean; stars: number; chests: number; trophies: number }
+/** One player's first `runs` runs along the star map: 5 a day, one of them the Daily Star, and the weekly star once a week. */
 function career(skill: Skill, seed: number, runs: number): Row[] {
   const rng = makeRng(seed)
-  let save = freshSave(), earned = 0, levelCoins = 0
+  let save = freshSave(), earned = 0, levelCoins = 0, chests = 0
   const rows: Row[] = []
   for (let i = 1; i <= runs; i++) {
-    const day = new Date(Date.UTC(2027, 0, i)).toISOString().slice(0, 10)
-    const setup = i % 5 === 0 ? dailySetup(save, 'daily', day) : nodeSetup(save, nextNode(save).id, Math.floor(rng() * 2 ** 32))
+    const day = new Date(Date.UTC(2027, 0, Math.ceil(i / 5))).toISOString().slice(0, 10)
+    save = award(rollDay(save, day)).save
+    const coins = save.coins
+    const setup = i % 5 === 0 ? dailySetup(save, 'daily', day) : i % 35 === 8 ? weeklySetup(save, weekId(day)) : nodeSetup(save, nextNode(save).id, Math.floor(rng() * 2 ** 32))
     const stats = playRun(setup, skill, rng)
     const r = settle(save, setup, stats, day)
-    earned += r.report.reward.coins
+    r.save = award(openChest(r.save) ?? r.save).save
+    earned += r.save.coins - coins
+    chests = r.save.stats.chests
     levelCoins += r.report.levelUps.reduce((a, l) => a + l.coins, 0)
     save = shop(r.save)
     rows.push({
       level: levelInfo(save.xp).level, earned, levelCoins, sector: Math.max(...Object.keys(save.best).map(Number)), score: stats.score,
       parts: SLOTS.reduce((a, s) => a + save.owned[s], 0), missions: r.report.missions.filter((m) => m.status === 'done').length,
-      boss1: bossBeaten(save, 1), rocket2: save.unlockedSectors > 1, survived: stats.survived, stars: starsTotal(save),
+      boss1: bossBeaten(save, 1), rocket2: save.unlockedSectors > 1, survived: stats.survived, stars: starsTotal(save), chests, trophies: save.achievements.length,
     })
   }
   return rows
@@ -69,7 +76,7 @@ function career(skill: Skill, seed: number, runs: number): Row[] {
 const PLAYERS = 16
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
 const all = Object.fromEntries([CASUAL, SKILLED].map((s) => [s.name, Array.from({ length: PLAYERS }, (_, i) => career(s, 1000 + i, 50))]))
-const at = (name: string, run: number, key: 'level' | 'earned' | 'levelCoins' | 'sector' | 'parts' | 'score' | 'stars') => median(all[name].map((c) => c[run - 1][key]))
+const at = (name: string, run: number, key: 'level' | 'earned' | 'levelCoins' | 'sector' | 'parts' | 'score' | 'stars' | 'chests' | 'trophies') => median(all[name].map((c) => c[run - 1][key]))
 /** Median run in which something first happens (99 = not within 50 runs). */
 const firstRun = (name: string, when: (r: Row) => boolean) => median(all[name].map((c) => { const i = c.findIndex(when); return i < 0 ? 99 : i + 1 }))
 const share = (name: string, f: (r: Row) => number) => all[name].flat().reduce((a, r) => a + f(r), 0) / all[name].flat().length
@@ -80,7 +87,7 @@ describe('progression', () => {
       const levels = all[name].map((c) => c[run - 1].level).sort((a, b) => a - b)
       return {
         player: name, run, level: at(name, run, 'level'), 'most players': `${levels[1]}-${levels[14]}`, rank: rankFor(at(name, run, 'level')).name,
-        score: at(name, run, 'score'), sector: at(name, run, 'sector'), 'map stars': at(name, run, 'stars'), 'coins so far': at(name, run, 'earned'),
+        score: at(name, run, 'score'), sector: at(name, run, 'sector'), 'map stars': at(name, run, 'stars'), trophies: at(name, run, 'trophies'), chests: at(name, run, 'chests'), 'coins so far': at(name, run, 'earned'),
         'of that levels': at(name, run, 'levelCoins'), 'parts of 18': at(name, run, 'parts'),
       }
     })))

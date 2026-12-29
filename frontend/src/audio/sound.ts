@@ -149,6 +149,10 @@ export const sfx = {
   unlock: () => { tone(784, 0.12, 'sine', 0.05); tone(1175, 0.3, 'triangle', 0.05, 0.1) },
   /** Boss intro: a low swell with a warning horn on top. */
   boss: () => { tone(55, 1.4, 'sawtooth', 0.05, 0, 110); tone(220, 0.5, 'triangle', 0.06, 0.5); tone(233, 0.7, 'triangle', 0.06, 0.95) },
+  /** Achievement notice: short, so several in a row stay pleasant. */
+  achievement: () => [659, 831, 988].forEach((f, i) => tone(f, 0.16, 'triangle', 0.045, i * 0.07)),
+  /** Daily chest: a creak, then a shower of notes. */
+  chest: () => { tone(180, 0.25, 'sawtooth', 0.03, 0, 320); [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.2, 'sine', 0.05, 0.22 + i * 0.06)) },
   success: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.06, i * 0.09)),
   failure: () => [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.06, i * 0.12)),
 }

@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { setSoundEnabled } from './audio/sound'
 import { NamePrompt } from './components/Commander'
 import { Starfield } from './components/Starfield'
+import { Toasts } from './components/Toasts'
+import { award, type Achievement } from './game/achievements'
 import { chosenNode, NODES } from './game/campaign'
 import { nextStreak, today } from './game/daily'
+import { openChest, rollDay } from './game/dailyMissions'
 import type { NextGoal } from './game/nextGoal'
 import { settle, type RunReport } from './game/progress'
 import type { LaunchMod, RunSetup, RunStats } from './game/run'
-import { dailySetup, nodeSetup } from './game/setup'
+import { dailySetup, nodeSetup, weeklySetup } from './game/setup'
 import { loadSave, spend, writeSave, type Save } from './game/save'
 import { REWARDED_GAP_SECONDS, type Slot } from './game/tuning'
 import { canOfferRewarded, happytime, hasAccounts, isAdBusy, isPlatformMuted, showAd, watchPlatform } from './platform/crazygames'
@@ -25,7 +28,7 @@ type View =
   | { screen: 'results'; setup: RunSetup; report: RunReport; canDouble: boolean }
 
 export default function App() {
-  const [save, setSave] = useState<Save>(loadSave)
+  const [save, setSave] = useState<Save>(() => rollDay(loadSave()))
   const saveRef = useRef(save) // current save for code that runs after an ad
   const breakAd = useRef(false) // a midgame ad may be requested before the next run
   const [asking, setAsking] = useState<(() => void) | null>(null) // what to do once the name question is answered
@@ -34,11 +37,16 @@ export default function App() {
 
   useEffect(() => { setSoundEnabled(save.settings.sound) }, [save.settings.sound])
 
-  const update = useCallback((next: Save, persist = false) => {
+  const [toasts, setToasts] = useState<Achievement[]>([])
+  /** Every change of the save goes through here, so an achievement is paid the moment it is reached. */
+  const update = useCallback((changed: Save, persist = false) => {
+    const { save: next, unlocked } = award(changed)
     saveRef.current = next
     setSave(next)
-    if (persist) writeSave(next)
+    if (unlocked.length) setToasts((q) => [...q, ...unlocked])
+    if (persist || unlocked.length) writeSave(next)
   }, [])
+  useEffect(() => { update(saveRef.current) }, [update]) // pays old saves for what they already did
 
   const toggleSound = () => update({ ...save, settings: { ...save.settings, sound: !save.settings.sound } }, true)
   const toggleShake = () => update({ ...save, settings: { ...save.settings, shake: !save.settings.shake } }, true)
@@ -68,13 +76,20 @@ export default function App() {
     setView({ screen: 'launch', setup: dailySetup(save, 'daily') })
   })
 
+  const launchWeekly = () => startRun(() => setView({ screen: 'launch', setup: weeklySetup(saveRef.current) }))
+  const chest = () => {
+    const next = openChest(saveRef.current)
+    if (next) update(rollDay(next), true)
+    return !!next
+  }
+
   const launched = (setup: RunSetup, mod: LaunchMod) => setView({ screen: 'observe', setup: { ...setup, launch: mod } })
 
   const finished = (setup: RunSetup, stats: RunStats, adOffered: boolean) => {
-    const { save: next, report } = settle(saveRef.current, setup, stats, today())
+    const { save: next, report } = settle(rollDay(saveRef.current), setup, stats, today())
     update(next, true)
     breakAd.current = !adOffered // the platform allows a revive ad offer or a midgame ad between two runs, not both
-    if (report.rankUp || report.milestone || report.bossBeaten || (report.reward.stars === 3 && setup.mode !== 'practice')) happytime()
+    if (report.rankUp || report.milestone || report.bossBeaten || report.weekCleared || (report.reward.stars === 3 && setup.mode !== 'practice')) happytime()
     setView({ screen: 'results', setup, report, canDouble: report.reward.coins > 0 && canOfferRewarded(REWARDED_GAP_SECONDS) })
   }
   const payCoins = (coins: number) => {
@@ -98,12 +113,14 @@ export default function App() {
   const handleGoal = (goal: NextGoal) => {
     if (goal.kind === 'upgrade') askName(() => setView({ screen: 'hangar', slot: goal.slot }))
     else if (goal.kind === 'daily') askName(() => launchDaily())
+    else if (goal.kind === 'chest') askName(() => setView({ screen: 'hangar' }))
     else askName(() => launch())
   }
 
+  const notices = <Toasts queue={toasts} onShift={(n) => setToasts((q) => q.slice(n))} />
   switch (view.screen) {
     case 'hangar':
-      return <><Starfield /><Hangar save={save} initialSlot={view.slot} onChange={update} onLaunch={launch} onDaily={launchDaily} onSeen={seenCards}
+      return <><Starfield />{notices}<Hangar save={save} initialSlot={view.slot} onChange={update} onLaunch={launch} onDaily={launchDaily} onWeekly={launchWeekly} onChest={chest} onSeen={seenCards}
         onToggleSound={toggleSound} onToggleShake={toggleShake} /></>
     case 'launch':
       return <><Starfield /><LaunchSeq key={view.setup.seed + view.setup.mode} loadout={view.setup.loadout} paint={save.paint} seed={view.setup.seed}
@@ -113,11 +130,11 @@ export default function App() {
       return <Observe setup={view.setup} sound={save.settings.sound && !muted} shake={save.settings.shake} onToggleSound={toggleSound}
         coins={save.coins} onSpend={payCoins} onDone={(stats, adOffered) => finished(view.setup, stats, adOffered)} />
     case 'results':
-      return <><Starfield /><RunResults report={view.report} save={save} onDouble={view.canDouble ? () => doubleCoins(view.report) : undefined}
+      return <><Starfield />{notices}<RunResults report={view.report} save={save} onDouble={view.canDouble ? () => doubleCoins(view.report) : undefined}
         onGoal={handleGoal}
         onUpgrade={() => askName(() => setView({ screen: 'hangar' }))}
         onAgain={() => askName(() => view.setup.mode === 'normal'
           ? launch()
-          : launchDaily())} /><NamePrompt open={!!asking} onDone={named} /></>
+          : view.setup.mode === 'weekly' ? launchWeekly() : launchDaily())} /><NamePrompt open={!!asking} onDone={named} /></>
   }
 }

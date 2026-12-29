@@ -115,8 +115,8 @@ export const RANKS: { name: string; minLevel: number }[] = [
 export const RANK_REWARD = [0, 100, 250, 500] // extra coins on promotion (index matches RANKS)
 export const OLD_RANK_SCORES = [0, 15_000, 60_000, 180_000] // career scores of the ranks before levels existed (old saves)
 
-/** Spacecraft paints, unlocked by a commander level or by beating a sector's boss: [tube light, tube dark, body light, body dark]. */
-export interface Paint { id: string; name: string; level?: number; boss?: number; tube: [string, string]; body: [string, string] }
+/** Spacecraft paints, unlocked by a commander level, a sector's boss or a number of weekly stars: [tube light, tube dark, body light, body dark]. */
+export interface Paint { id: string; name: string; level?: number; boss?: number; weekly?: number; tube: [string, string]; body: [string, string] }
 export const PAINTS: Paint[] = [
   { id: 'standard', name: 'Standard', level: 1, tube: ['#f1f5f9', '#64748b'], body: ['#fcd34d', '#b45309'] },
   { id: 'crimson', name: 'Crimson', level: 5, tube: ['#fecaca', '#b91c1c'], body: ['#e2e8f0', '#475569'] },
@@ -129,6 +129,8 @@ export const PAINTS: Paint[] = [
   { id: 'boss3', name: 'Conductor', boss: 3, tube: ['#99f6e4', '#115e59'], body: ['#d9f99d', '#4d7c0f'] },
   { id: 'boss4', name: 'Devourer', boss: 4, tube: ['#fda4af', '#4c0519'], body: ['#c4b5fd', '#4c1d95'] },
   { id: 'boss5', name: 'Origin', boss: 5, tube: ['#ffffff', '#38bdf8'], body: ['#ffffff', '#f472b6'] },
+  { id: 'weekly1', name: 'Comet', weekly: 1, tube: ['#e0f2fe', '#0369a1'], body: ['#fed7aa', '#ea580c'] },
+  { id: 'weekly4', name: 'Aurora', weekly: 4, tube: ['#bbf7d0', '#7e22ce'], body: ['#a5f3fc', '#15803d'] },
 ]
 /** Each level listed here gives one extra slow-motion charge per run, for good. */
 export const SLOW_BONUS_LEVELS = [15, 40]
@@ -194,6 +196,29 @@ export const NODE_STAR_ACCURACY = 0.8 // second star: this accuracy, or 2 of the
 export const BOSS_SECONDS = 120
 export const BOSS_COINS = [120, 180, 260, 360, 500] as const // first win only, by sector 1..5
 export const BOSS_XP = 80 // first win only
+
+// ---- daily missions ----
+// Counters over a whole UTC day. Only things every player can do, also on the very first star. '#' = the target.
+export const DAILY_MISSION_POOL = {
+  planets: { label: 'Find # planets', targets: [50, 70, 90] },
+  perfects: { label: 'Get # PERFECT hits', targets: [12, 18, 25] },
+  missions: { label: 'Complete # run missions', targets: [4, 5, 6] },
+  runs: { label: 'Finish # runs', targets: [3, 4] },
+  points: { label: 'Score # points in total', targets: [6000, 9000, 12000] },
+  lasted: { label: 'Last 60 seconds in # runs', targets: [2, 3] },
+  daily: { label: 'Play the Daily Star', targets: [1] },
+}
+export const CHEST_COINS = 60
+export const CHEST_XP = 40
+
+// ---- weekly star ----
+export const WEEKLY_SECTOR = 2 // speed and planets of the weekly run
+export const WEEKLY_COINS = 100 // first clear of the week
+export const WEEKLY_XP = 60
+export const WEEKLY_COMBOS: readonly [ModifierId, ModifierId][] = [
+  ['flare', 'gaps'], ['twin', 'noisy'], ['binary', 'gaps'], ['spotted', 'flare'], ['noisy', 'gaps'], ['twin', 'binary'], ['spotted', 'gaps'], ['twin', 'flare'],
+]
+export const WEEKLY_NAMES = ['Wildfire', 'Riptide', 'Kaleidoscope', 'Tempest', 'Mirage', 'Nightjar', 'Avalanche', 'Pinwheel', 'Thunderhead', 'Quicksilver']
 
 // ---- run missions ----
 export const MISSION_COINS = [6, 10, 14, 18, 25] as const // coins per completed mission, by sector 1..5

@@ -31,7 +31,7 @@ export function DailyCard({ save, disabled, onPlay, className = '' }: { save: Sa
           <div className="font-display text-sm font-bold text-white">DAILY STAR</div>
           <div className="truncate text-xs text-slate-400">
             {done ? <><span className="block truncate font-semibold text-cyan-200">{me.name}</span>{save.daily.lastScore.toLocaleString()} pts · {'★'.repeat(save.daily.lastStars)}{'☆'.repeat(3 - save.daily.lastStars)}</>
-              : <>+{bonus} coins · 3★ +{DAILY_THREE_STAR_COINS} · same star for everyone</>}
+              : <>+{bonus} coins · 3★ +{DAILY_THREE_STAR_COINS}<span className="hidden md:inline"> · same star for everyone</span></>}
           </div>
         </div>
         <div className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-bold ${streak > 0 ? 'bg-orange-400/15 text-orange-200' : 'bg-slate-700/50 text-slate-400'}`} title="Days in a row">

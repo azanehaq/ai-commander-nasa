@@ -41,8 +41,8 @@ export function levelReward(level: number): LevelReward {
   const rank = RANKS.findIndex((r) => r.minLevel === level)
   return { level, coins: levelCoins(level) + (rank > 0 ? RANK_REWARD[rank] : 0), rank: rank > 0 ? RANKS[rank].name : null, unlock: unlockAt(level) }
 }
-export const paintUnlocked = (p: Paint, save: Pick<Save, 'xp' | 'nodes'>) =>
-  p.boss ? bossBeaten(save, p.boss) : levelInfo(save.xp).level >= (p.level ?? 1)
+export const paintUnlocked = (p: Paint, save: Pick<Save, 'xp' | 'nodes' | 'stats'>) =>
+  p.weekly ? save.stats.weeklies >= p.weekly : p.boss ? bossBeaten(save, p.boss) : levelInfo(save.xp).level >= (p.level ?? 1)
 /** The next level after `level` that unlocks something besides coins. */
 export function nextUnlock(level: number): LevelReward | null {
   for (let l = level + 1; l <= MAX_LEVEL; l++) if (unlockAt(l)) return levelReward(l)

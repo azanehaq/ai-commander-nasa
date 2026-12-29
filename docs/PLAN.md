@@ -7,7 +7,7 @@ Work happens on `main`; every finished phase is committed and pushed (Vercel dep
 - [x] **Phase A** run missions, near-miss feedback, next goal (save v4)
 - [x] **Phase B** transit rhythm, data gaps, PREDICTED bonus, two-planet stars, orbits on the star view (save v5)
 - [x] **Phase C** star map campaign, bosses, boss paints (save v6)
-- [ ] **Phase D** achievements, daily missions, weekly star, Mission Control (save v7)
+- [x] **Phase D** achievements, daily missions, weekly star, Mission Control (save v7)
 - [ ] **Phase E** polish, accessibility, first-session audit
 
 Decisions that differ from the plan below (the code and tests are the truth):
@@ -19,6 +19,9 @@ Decisions that differ from the plan below (the code and tests are the truth):
 - **First star of a map node = last 60 s** (`NODE_CLEAR_SECONDS`), a boss must be survived. With "survive 90 s" casual players needed 28 runs for sector 1; now 14.
 - **A star keeps the same sky until it is cleared;** replays after that get a new one, so runs stay fresh and the album can be completed.
 - **Bosses give a paint and coins** instead of a foil badge. Boss wins are read from `nodes`, there is no separate `bossesBeaten` field.
+- **40 achievements** that read their progress from the save (`game/achievements.ts`). `App.update` pays them, so nothing else may change the save directly.
+- **Daily missions store the counters at the start of the day.** A chest that is ready but not opened waits, also overnight.
+- **Weekly star: unlimited tries**, first clear of the week pays; paints for 1 and 4 cleared weeks. No `cosmetics` field, paints are derived from the save.
 - **Every save version bump** adds a sample to `OLD_SAVES` in `tests/migration.test.ts`.
 
 ## 1. Diagnosis of the Current Loop

@@ -22,8 +22,12 @@ const v3 = { ...v2, version: 3, xp: 1530, levelRewarded: 9, name: 'Vega', nameAs
 const v4 = { ...v3, version: 4, missionsCompleted: 14 }
 const v5 = { ...v4, version: 5, gapHintSeen: true, predictedTotal: 17 }
 const v6 = { ...v5, version: 6, nodes: { '1-1': { score: 5200, stars: 3 }, '1-2': { score: 900, stars: 1 }, '2-1': { score: 0, stars: 0 } }, selectedNode: '1-2' }
+const v7 = {
+  ...v6, version: 7, stats: { planets: 812, perfects: 301, outsmarted: 9, bestCombo: 31, bestScore: 16400, lasted: 20, dailies: 6, weeklies: 2, chests: 3 },
+  achievements: ['planets-50', 'cards-5'], dailyMissions: { day: '2026-12-29', start: [800, 12, 9], claimed: true }, weekly: { week: '2026-W53', score: 8100, stars: 2 },
+}
 /** Real saves of every version so far. Add one here with every version bump. */
-export const OLD_SAVES: Record<string, unknown>[] = [v1, v2, v3, v4, v5, v6]
+export const OLD_SAVES: Record<string, unknown>[] = [v1, v2, v3, v4, v5, v6, v7]
 
 describe('save migration', () => {
   it('has a sample of every version', () => { expect(OLD_SAVES.map((s) => s.version)).toEqual(Array.from({ length: SAVE_VERSION }, (_, i) => i + 1)) })
@@ -53,6 +57,10 @@ describe('save migration', () => {
     const fresh = load({ ...v5, best: { 1: { score: 10, stars: 0 } } })
     expect(fresh.nodes).toEqual({})
     expect([nodeUnlocked(fresh, NODE_BY_ID.get('1-1')!), nodeUnlocked(fresh, NODE_BY_ID.get('2-1')!), nodeUnlocked(fresh, NODE_BY_ID.get('1-2')!)]).toEqual([true, true, false])
+  })
+  it('starts lifetime stats from what an old save can prove', () => {
+    expect(load(v5).stats).toMatchObject({ planets: 3, bestScore: 5200, bestCombo: 10, dailies: 5, perfects: 0 })
+    expect(load(v1).stats).toMatchObject({ planets: 0, bestScore: 5200, dailies: 0 })
   })
   it('never lowers a level that was already reached (the XP curve is part of the save format)', () => {
     // Changing xpToNext moves these borders and would take levels from players: migrate their XP first.
