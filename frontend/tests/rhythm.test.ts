@@ -154,3 +154,23 @@ describe('missions fit the sky of the run', () => {
     }
   })
 })
+
+describe('rhythm hint', () => {
+  it('only shows while a tick is, or just was, on screen', () => {
+    let shown = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const save = { ...freshSave(), firstRunDone: true, runs: 1 }
+      const g = new Engine(curves as Curve[], runConfig(makeSetup(save, 1, seed)))
+      let before = false
+      while (!g.over) {
+        g.update(1 / 60)
+        if (g.showRhythmHint && !before) {
+          shown++
+          expect(g.events.some((e) => e.trackId !== undefined && g.trackRevealed(e.trackId) && e.center > g.pos && e.center < g.pos + g.lookAhead)).toBe(true)
+        }
+        before = g.showRhythmHint
+      }
+    }
+    expect(shown).toBeGreaterThan(0)
+  })
+})

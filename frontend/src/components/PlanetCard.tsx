@@ -21,7 +21,7 @@ export function CardFront({ p, isNew, big }: { p: Planet; isNew?: boolean; big?:
       {p.rarity === 'epic' && <span className="card-sheen" aria-hidden />}
       <div className={`text-[11px] font-bold uppercase tracking-wider ${r.text}`}>{r.label}</div>
       <PlanetArt planet={p} className={`-my-1 min-h-0 w-full ${t.art} flex-1`} />
-      <div className={`w-full truncate font-display ${t.name} font-bold text-white`}>{p.name}</div>
+      <div className={`w-full break-words font-display ${t.name} font-bold leading-tight text-white`}>{p.name}</div>
       <div className={`w-full ${t.sub} leading-tight text-cyan-200/90`}>{p.category}</div>
       {p.tags.length > 0 && <div className={`mt-0.5 w-full truncate ${t.tag} font-semibold text-orange-300`}>{p.tags.join(' · ')}</div>}
     </div>

@@ -106,7 +106,19 @@ function sweep(dur: number, vol: number, from: number, to: number) {
 
 const semis = (n: number) => Math.pow(2, n / 12)
 
-export const sfx = {
+const COOLDOWN_MS = 45
+/** The same sound never stacks on itself: a repeat within the cooldown is dropped. */
+function withCooldown<T extends object>(sounds: T): T {
+  const last = new Map<string, number>()
+  return Object.fromEntries(Object.entries(sounds).map(([name, play]) => [name, (...args: unknown[]) => {
+    const now = performance.now()
+    if (now - (last.get(name) ?? -Infinity) < COOLDOWN_MS) return
+    last.set(name, now)
+    play(...args)
+  }])) as T
+}
+
+export const sfx = withCooldown({
   /** Planet hit: pitch climbs one semitone per hit in a row (capped), a sparkle on top for PERFECT. */
   hit: (combo: number, perfect: boolean) => {
     const f = 523 * semis(Math.min(14, Math.max(0, combo - 1)))
@@ -155,4 +167,4 @@ export const sfx = {
   chest: () => { tone(180, 0.25, 'sawtooth', 0.03, 0, 320); [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.2, 'sine', 0.05, 0.22 + i * 0.06)) },
   success: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.06, i * 0.09)),
   failure: () => [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.06, i * 0.12)),
-}
+})

@@ -59,7 +59,8 @@ export interface Reward { stars: number; starsWhy: [boolean, boolean, boolean]; 
 /** The three stars. On the star map: last a minute (a boss: survive); survive with 2 missions or good accuracy; survive with every mission. */
 function starsWhy(r: RunStats, setup: RunSetup, missionsDone: number): [boolean, boolean, boolean] {
   const accurate = r.planetsSeen > 0 && r.accuracy >= NODE_STAR_ACCURACY
-  if (setup.node || setup.mode === 'weekly') return [r.survived || (!setup.mods?.boss && (r.seconds ?? 0) >= NODE_CLEAR_SECONDS), r.survived && (missionsDone >= 2 || accurate), r.survived && missionsDone >= MISSIONS_PER_RUN]
+  // The first flight always counts: nobody starts the game with a star they have to repeat
+  if (setup.node || setup.mode === 'weekly') return [setup.teach || r.survived || (!setup.mods?.boss && (r.seconds ?? 0) >= NODE_CLEAR_SECONDS), r.survived && (missionsDone >= 2 || accurate), r.survived && missionsDone >= MISSIONS_PER_RUN]
   return [r.survived, r.planetsSeen > 0 && r.accuracy >= STAR_ACCURACY, r.bestCombo >= STAR_COMBO]
 }
 

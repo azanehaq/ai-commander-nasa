@@ -34,7 +34,7 @@ const STAR_TYPES: [string, string, number][] = [
 const COMBO_COLOR = ['', '', '', '#22d3ee', '#a78bfa', '#fbbf24']
 
 type Ctx = CanvasRenderingContext2D
-interface DrawOpts { paused: boolean; shake: boolean }
+interface DrawOpts { paused: boolean; shake: boolean; calm: boolean } // calm: reduced motion
 
 interface Layout {
   fs: number; x0: number; scanX: number; ppu: number; H: number; base: number
@@ -170,7 +170,7 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
     }
   }
 
-  drawStar(ctx, g, L, type)
+  drawStar(ctx, g, L, type, opts.calm)
 
   // "Too deep" line
   const redY = base + RED_LINE * H
@@ -258,7 +258,7 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
     if (e.resolved) {
       if (x < x0) continue
       const color = e.resolved === 'hit' ? TONE.good : e.resolved === 'wrong' ? TONE.bad : TONE.info
-      disc(ctx, x, base - H * 0.16, 5, color)
+      verdict(ctx, x, base - H * 0.16, e.resolved, color)
     } else if (!hinted && e.center > g.pos - 0.1) {
       hinted = true
       if (x > w + ppu * 0.3) continue
@@ -272,20 +272,21 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
 
   // First-time data-gap teaching hint
   const gapHint = teaching ? null : g.activeGapHint
-  if (gapHint) {
-    const mid = scanX + ((gapHint.start + gapHint.end) / 2 - g.pos) * ppu
-    const msg = 'DATA GAP: follow the rhythm ticks!'
+  const rhythmHint = !teaching && !gapHint && g.showRhythmHint
+  if (gapHint || rhythmHint) {
+    const mid = gapHint ? scanX + ((gapHint.start + gapHint.end) / 2 - g.pos) * ppu : (x0 + w) / 2
+    const msg = gapHint ? 'DATA GAP: tap when the tick hits the line' : 'NEW: the tick shows when this planet returns'
     const size = fs * 0.85
     ctx.font = `700 ${size}px ${FONT}`
     const half = ctx.measureText(msg).width / 2 + 10
     const cx = Math.max(x0 + half + 6, Math.min(w - half - 6, mid))
-    ctx.fillStyle = 'rgba(14,116,144,0.88)'
+    ctx.fillStyle = 'rgba(14,116,144,0.92)'
     ctx.beginPath(); ctx.roundRect(cx - half, rowY - size, half * 2, size * 2, size * 0.6); ctx.fill()
     text(ctx, msg, cx, rowY, size, '#cffafe', 'center')
   }
 
   // AI Scientist: one-line bubble above the next hinted dip (real CNN score of that Kepler curve)
-  const hint = teaching || gapHint ? null : g.activeHint
+  const hint = teaching || gapHint || rhythmHint ? null : g.activeHint
   if (hint?.hint) {
     const x = scanX + (hint.center - g.pos) * ppu
     const msg = `AI: ${hint.hint.planet ? 'Looks like a planet!' : 'Probably nothing'} (${Math.round(hint.hint.score * 100)}%)`
@@ -382,7 +383,7 @@ function orbit(pos: number, tr: RhythmTrack, rx: number, R: number) {
 }
 
 /** The observed star, with orbiting rhythm planets and whatever is happening at the scan line. */
-function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]) {
+function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number], calm: boolean) {
   const { cx, cy, R } = L.star
   const clipW = L.x0 > 0 ? L.x0 : L.scanX * 4.5
   let e: SignalEvent | null = null
@@ -393,7 +394,7 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
   if (g.boss) {
     ctx.save()
     ctx.translate(cx, cy)
-    ctx.rotate(g.t * 0.4)
+    ctx.rotate(calm ? 0.5 : g.t * 0.4)
     ctx.strokeStyle = 'rgba(244,63,94,0.38)'
     ctx.lineWidth = 3
     ctx.beginPath(); ctx.ellipse(0, 0, R * 1.48, R * 0.44, 0.25, 0, Math.PI * 2); ctx.stroke()
@@ -414,13 +415,13 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
     ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke()
     ctx.setLineDash([])
     const o = orbit(g.pos, tr, rx, R)
-    if (!o.front) disc(ctx, cx + o.x, cy - Math.sqrt(Math.max(0, 1 - (o.x / rx) ** 2)) * ry, Math.max(3, R * 0.1), tr.color)
+    if (!o.front) trackBadge(ctx, tr.id, cx + o.x, cy - Math.sqrt(Math.max(0, 1 - (o.x / rx) ** 2)) * ry, Math.max(5, R * 0.12), tr.color)
   }
 
   // Glitch: the whole view jitters
   let jx = 0
   const glitch = e?.kind === 'spike' && Math.abs(x) < 0.1
-  if (glitch) jx = (Math.random() * 2 - 1) * R * 0.08
+  if (glitch && !calm) jx = (Math.random() * 2 - 1) * R * 0.08
 
   const sprite = starSprite(R, type[0], type[1])
   ctx.drawImage(sprite, cx - R * 2 + jx, cy - R * 2)
@@ -498,6 +499,10 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
     }
     ctx.stroke()
     ctx.globalAlpha = 1
+  } else if (glitch && calm) {
+    // Reduced motion: still bars instead of flicker
+    ctx.fillStyle = 'rgba(125,211,252,0.45)'
+    for (let i = -2; i <= 2; i++) ctx.fillRect(cx - R * 1.2, cy + i * R * 0.4, R * 2.4, 2)
   } else if (glitch) {
     // Static: bright scan bars across the view
     for (let i = 0; i < 5; i++) {
@@ -559,17 +564,29 @@ function drawRhythmTicks(ctx: Ctx, g: Engine, L: Layout, w: number) {
     ctx.setLineDash(e.inGap ? [3, 3] : [])
     ctx.beginPath(); ctx.moveTo(x, base - H * 0.36); ctx.lineTo(x, base + H * 0.14); ctx.stroke()
     ctx.setLineDash([])
-    // Shape badge: diamond for Planet A (cyan), triangle for Planet B (amber)
     const my = base - H * 0.42
-    ctx.fillStyle = col
-    ctx.beginPath()
-    if (e.trackId === 0) {
-      ctx.moveTo(x, my - 6); ctx.lineTo(x + 5, my); ctx.lineTo(x, my + 6); ctx.lineTo(x - 5, my); ctx.closePath()
-    } else {
-      ctx.moveTo(x, my - 6); ctx.lineTo(x + 6, my + 5); ctx.lineTo(x - 6, my + 5); ctx.closePath()
-    }
-    ctx.fill()
+    trackBadge(ctx, e.trackId, x, my, 6, col)
   }
+}
+
+/** Colour + shape per periodic planet: a cyan diamond and an amber triangle, on the curve and on the orbit. */
+function trackBadge(ctx: Ctx, id: 0 | 1, x: number, y: number, r: number, color: string) {
+  ctx.fillStyle = color
+  ctx.beginPath()
+  if (id === 0) { ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.85, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.85, y) }
+  else { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8) }
+  ctx.closePath(); ctx.fill()
+}
+
+/** Mark on a judged event: tick = hit, cross = wrong tap, dash = missed. */
+function verdict(ctx: Ctx, x: number, y: number, result: 'hit' | 'wrong' | 'missed', color: string) {
+  disc(ctx, x, y, 8, color)
+  ctx.strokeStyle = '#050816'; ctx.lineWidth = 2.2
+  ctx.beginPath()
+  if (result === 'hit') { ctx.moveTo(x - 4, y); ctx.lineTo(x - 1, y + 3); ctx.lineTo(x + 4, y - 3) }
+  else if (result === 'wrong') { ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3) }
+  else { ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y) }
+  ctx.stroke()
 }
 
 function battery(ctx: Ctx, x: number, y: number, lives: number, max: number, hurt: boolean) {

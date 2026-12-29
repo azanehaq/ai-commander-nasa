@@ -117,7 +117,7 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
           } else finish()
         }
       }
-      if (w && h) draw(ctx, w, h, game, { paused, shake: shakeRef.current && !reduce })
+      if (w && h) draw(ctx, w, h, game, { paused, shake: shakeRef.current && !reduce, calm: reduce })
       const next = slowText()
       if (next !== label) { label = next; setSlowLabel(next) }
       syncMissions()

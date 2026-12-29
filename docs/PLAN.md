@@ -8,7 +8,7 @@ Work happens on `main`; every finished phase is committed and pushed (Vercel dep
 - [x] **Phase B** transit rhythm, data gaps, PREDICTED bonus, two-planet stars, orbits on the star view (save v5)
 - [x] **Phase C** star map campaign, bosses, boss paints (save v6)
 - [x] **Phase D** achievements, daily missions, weekly star, Mission Control (save v7)
-- [ ] **Phase E** polish, accessibility, first-session audit
+- [x] **Phase E** polish, accessibility, first-session audit
 
 Decisions that differ from the plan below (the code and tests are the truth):
 
@@ -22,6 +22,9 @@ Decisions that differ from the plan below (the code and tests are the truth):
 - **40 achievements** that read their progress from the save (`game/achievements.ts`). `App.update` pays them, so nothing else may change the save directly.
 - **Daily missions store the counters at the start of the day.** A chest that is ready but not opened waits, also overnight.
 - **Weekly star: unlimited tries**, first clear of the week pays; paints for 1 and 4 cleared weeks. No `cosmetics` field, paints are derived from the save.
+- **The first flight always clears star 1-1**, so nobody has to repeat it. The other two stars are still earned.
+- **Results keep their main action in a bar that is always in view.**
+- **Open:** `tools/store/video.mjs` was written for the old hangar (it picks sector seeds and expects the shop and album on the first screen). Update it before recording new store videos; `npm run release` does not use it. Store covers, videos and `release/store/listing.md` do not show the star map yet.
 - **Every save version bump** adds a sample to `OLD_SAVES` in `tests/migration.test.ts`.
 
 ## 1. Diagnosis of the Current Loop

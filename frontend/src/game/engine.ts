@@ -123,6 +123,7 @@ export class Engine {
   private planetsInRow = 0
   private trackNext: number[] = [] // index of the next transit to add, per track
   private firstGap: DataGap | null = null
+  private revealedAt: number | null = null // when the first rhythm tick came into view
   private seenByTrack: number[] = [0, 0]
   private countedTracks = new Set<SignalEvent>()
   private deafUntilU = -1
@@ -220,6 +221,9 @@ export class Engine {
     return this.gaps.some((g) => u >= g.start && u <= g.end)
   }
 
+  /** Explains the rhythm ticks when they first appear, to a player who has not reached a data gap yet. */
+  get showRhythmHint() { return !this.gapHintSeen && this.revealedAt !== null && this.t - this.revealedAt < 4.5 }
+
   /** The first gap of the run while it is on screen, to explain gaps to a player who has not seen one. */
   get activeGapHint(): DataGap | null {
     const g = this.firstGap
@@ -237,6 +241,8 @@ export class Engine {
     this.t += gdt
     this.pos += gdt * this.speed
     if (this.firstGap && this.pos >= this.firstGap.start) this.sawGap = true
+    if (this.revealedAt === null && this.events.some((e) => e.trackId !== undefined && !e.resolved && this.trackRevealed(e.trackId)
+      && e.center > this.pos && e.center < this.pos + this.lookAhead * 0.95)) this.revealedAt = this.t
     for (const e of this.events) {
       if (e.trackId !== undefined && !this.countedTracks.has(e) && this.pos >= e.center + 0.1) {
         this.countedTracks.add(e)

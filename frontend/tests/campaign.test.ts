@@ -89,7 +89,6 @@ describe('star map', () => {
     const setup = nodeSetup(s, '1-1')
     expect(setup).toMatchObject({ teach: true, node: '1-1' })
     expect(setup.mods).toBeUndefined()
-    const { save } = settle(s, setup, won, '2027-01-01')
-    expect(nextNode(save).id).toBe('1-2')
+    for (const stats of [won, { ...won, survived: false, seconds: 25 }]) expect(nextNode(settle(s, setup, stats, '2027-01-01').save).id).toBe('1-2')
   })
 })

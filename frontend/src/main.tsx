@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -9,8 +10,10 @@ import { initPlatform, loadingDone } from './platform/crazygames'
 void initPlatform().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
-      <AdOverlay />
+      <MotionConfig reducedMotion="user">
+        <App />
+        <AdOverlay />
+      </MotionConfig>
     </StrictMode>,
   )
   loadingDone()

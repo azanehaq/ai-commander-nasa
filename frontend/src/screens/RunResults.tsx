@@ -81,6 +81,9 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
   }, [report, cardsAt, celebrate, celebrateAt])
   const practice = report.mode === 'practice'
 
+  const againLabel = event ? 'TRY AGAIN' : report.mode !== 'normal' ? 'PRACTICE' : upNext.id === report.node ? 'TRY AGAIN' : 'NEXT STAR'
+  // The goal button already does the same thing: one button is enough
+  const goalIsAgain = !practice && report.mode === 'normal' && (nextGoal.kind === 'node' || nextGoal.kind === 'replay')
   const triggerGoal = () => {
     if (onGoal) { onGoal(nextGoal); return }
     if (nextGoal.kind === 'upgrade') onUpgrade()
@@ -102,7 +105,7 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
           {reward.starsWhy.map((got, i) => (
             <motion.div key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * STAR_DELAY, type: 'spring', stiffness: 260, damping: 12 }} className="flex w-24 flex-col items-center">
               <Star className={`h-10 w-10 ${got ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`} aria-hidden />
-              <span className={`text-[11px] text-center leading-tight ${got ? 'text-amber-100' : 'text-slate-500'}`}>{node?.boss && i === 0 ? 'Survived' : (node || event ? NODE_STAR_LABELS : STAR_LABELS)[i]}</span>
+              <span className={`text-[11px] text-center leading-tight ${got ? 'text-amber-100' : 'text-slate-500'}`}>{report.firstRun && i === 0 ? 'First flight' : node?.boss && i === 0 ? 'Survived' : (node || event ? NODE_STAR_LABELS : STAR_LABELS)[i]}</span>
             </motion.div>
           ))}
         </div>
@@ -231,24 +234,18 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
         </Panel>
       )}
 
-      {!practice && (
-        <div className="mt-4 rounded-2xl border border-cyan-300/35 bg-gradient-to-r from-cyan-500/15 to-blue-600/15 p-3.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Next goal</div>
-              <div className="font-display text-base font-bold text-white">{nextGoal.title}</div>
-              <div className="text-xs text-slate-300">{nextGoal.detail}</div>
-            </div>
-            <Button variant={nextGoal.kind === 'upgrade' ? 'amber' : 'primary'} className="w-full !py-3 next-action sm:w-auto" onClick={triggerGoal}>
-              {nextGoal.actionLabel}
-            </Button>
-          </div>
+      {/* Always in view: the next step must never need scrolling */}
+      <div className="results-actions sticky bottom-0 z-30 -mx-3 mt-4 rounded-t-2xl border-t border-cyan-300/25 bg-space-950/95 px-3 pb-[max(0.6rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] pt-2 backdrop-blur-md">
+        {!practice && (
+          <p className="results-goal mb-1.5 min-w-0 text-center text-xs leading-snug text-slate-300">
+            <b className="font-display text-sm text-white">{nextGoal.title}</b><span className="block truncate">{nextGoal.detail}</span>
+          </p>
+        )}
+        <div className="flex gap-2">
+          <Button variant="ghost" className="!px-3.5" aria-label="Hangar" title="Hangar" onClick={onUpgrade}><Wrench className="h-5 w-5" />{(practice || goalIsAgain) && 'HANGAR'}</Button>
+          {!goalIsAgain && <Button variant="ghost" className="min-w-0 flex-1 !px-2" onClick={onAgain}><Rocket className="h-4 w-4 shrink-0" />{againLabel}</Button>}
+          {!practice && <Button variant={nextGoal.kind === 'upgrade' || nextGoal.kind === 'chest' ? 'amber' : 'primary'} className="next-action min-w-0 flex-[1.4] !px-2" onClick={triggerGoal}>{nextGoal.actionLabel}</Button>}
         </div>
-      )}
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button variant="ghost" className="!py-3.5" onClick={onUpgrade}><Wrench className="h-5 w-5" /> HANGAR</Button>
-        <Button variant="ghost" className="!py-3.5" onClick={onAgain}><Rocket className="h-5 w-5" /> {event ? 'TRY AGAIN' : report.mode !== 'normal' ? 'PRACTICE' : upNext.id === report.node ? 'TRY AGAIN' : 'NEXT STAR'}</Button>
       </div>
 
       <CreditLine className="mt-5" />

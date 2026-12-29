@@ -31,7 +31,7 @@ export function computeNearMisses(report: RunReport, save: Save): NearMiss[] {
   const event = report.mode === 'weekly'
   const first = (event || (!!node && !node.boss)) && (stats.seconds ?? 0) < NODE_CLEAR_SECONDS
   const left = Math.ceil((first ? NODE_CLEAR_SECONDS : node?.boss ? BOSS_SECONDS : RUN_SECONDS) - (stats.seconds ?? 0))
-  if (!stats.survived && stats.seconds && left > 0 && left <= 15) out.push({ text: `Only ${left} second${left === 1 ? '' : 's'} from ${first ? 'the first star' : 'the end'}!`, tone: 'amber' })
+  if (!stats.survived && !(first && report.reward.starsWhy[0]) && stats.seconds && left > 0 && left <= 15) out.push({ text: `Only ${left} second${left === 1 ? '' : 's'} from ${first ? 'the first star' : 'the end'}!`, tone: 'amber' })
 
   // 1. Score just short of the best on this star
   if ((report.mode === 'normal' || event) && !report.isBest && report.prevBestScore > 0) {
@@ -155,8 +155,8 @@ export function computeNextGoal(report: RunReport, save: Save): NextGoal {
   }
 
   return {
-    title: report.isBest ? 'New record set!' : 'Chase your best score',
-    detail: `Sector ${report.sector} · ${report.reward.stars}/3 stars`,
+    title: `Next: ${node.name}`,
+    detail: `${NODE_MODS[node.mod].name} · ${nodeStars(save, node.id)}/3 stars so far`,
     actionLabel: 'LAUNCH AGAIN',
     kind: 'replay',
   }

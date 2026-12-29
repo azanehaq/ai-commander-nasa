@@ -63,6 +63,9 @@ input { -webkit-user-select: text; user-select: text; }
   .results { max-width: 56rem; }
   .results-top { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: center; }
   .results-top > :only-child { grid-column: 1 / -1; }
+  .results-actions { display: flex; align-items: center; gap: 1rem; }
+  .results-goal { flex: 1; margin: 0; text-align: left; }
+  .results-actions > div { flex: 1.3; }
 }
 
 /* Album card frames. Common: plain border. Rare: blue glow. Epic: gold with a light sweeping across. */
