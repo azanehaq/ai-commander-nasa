@@ -70,14 +70,17 @@ const CAT_SHORT: Record<string, string> = {
   'Rocky': 'Rocky worlds',
 }
 
+/** Events of a whole run, counted before it starts (see forecast.ts). */
+export interface Forecast { planets: number; byCategory: Record<string, number>; gaps: number; aiMistakes: number }
+
 export interface MissionOpts {
   seed: number
   sector: number
   firstRun: boolean
   aiHints: boolean
   roster: string[]
-  /** Number of data-gap opportunities expected (Phase B). 0 = omit predict mission. */
-  hasGaps?: boolean
+  /** What this run's sky really contains, so no mission can be impossible. */
+  sky?: Forecast
   /** Max lives available for this run (defaults to 3). */
   maxLives?: number
 }
@@ -104,7 +107,9 @@ export function rollMissions(opts: MissionOpts): RunMission[] {
     short: `Find ${hitTarget}`, label: `Find ${hitTarget} planets`, target: hitTarget, hold: false, coins, xp,
   })
 
+  // A count mission never asks for more than half of what the run offers
   const cats = [...new Set(opts.roster.map((k) => BY_KOI.get(k)?.category).filter(Boolean) as string[])]
+    .filter((c) => !opts.sky || opts.sky.byCategory[c] >= 10)
   if (cats.length > 0) {
     const cat = cats[Math.floor(rng() * cats.length)]
     const n = 2 + Math.floor(rng() * 3) + (s >= 4 ? 1 : 0)
@@ -151,19 +156,20 @@ export function rollMissions(opts: MissionOpts): RunMission[] {
     short: 'No slow-mo', label: 'Use no slow-motion', target: 1, hold: true, coins, xp,
   })
 
-  if (opts.aiHints) {
+  if (opts.aiHints && (!opts.sky || opts.sky.aiMistakes >= 2)) {
     pool.push({
       id: 'outsmart-1', kind: 'outsmart',
       short: 'Beat AI 1x', label: 'Beat the AI at least once', target: 1, hold: false, coins, xp,
     })
   }
 
-  if (opts.hasGaps) {
-    const pTarget = 1 + (s >= 3 ? 1 : 0)
+  const gaps = opts.sky?.gaps ?? 0
+  if (gaps >= 2) {
+    const pTarget = gaps >= 4 ? 2 : 1
     pool.push({
       id: `predict-${pTarget}`, kind: 'predict',
       short: `Predict ${pTarget}`, label: `Predict ${pTarget} transit${pTarget === 1 ? '' : 's'} in a gap`,
-      target: pTarget, hold: false, coins: coins + 4, xp: xp + 5,
+      target: pTarget, hold: false, coins: coins + 4, xp,
     })
   }
 

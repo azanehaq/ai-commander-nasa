@@ -1,7 +1,7 @@
 // Honest near-miss feedback and single highlighted "next goal" CTA for the Results screen.
 import { PLANETS } from './album'
 import { playedToday } from './daily'
-import { SLOT_INFO, price } from './parts'
+import { evaluate, SLOT_INFO, price } from './parts'
 import type { RunReport } from './progress'
 import type { Save } from './save'
 import { ALBUM_MILESTONES, SLOTS, STAR_ACCURACY, STAR_COMBO, type Slot } from './tuning'
@@ -86,7 +86,8 @@ export function computeNextGoal(report: RunReport, save: Save): NextGoal {
   // Priority 2: Cheapest affordable upgrade (prefer Rocket if close to next sector)
   const affordable = SLOTS
     .map((slot) => ({ slot, tier: save.owned[slot] + 1, cost: price(slot, save.owned[slot] + 1) }))
-    .filter((o) => o.cost !== undefined && save.coins >= o.cost)
+    // Only parts that still fly with the rest of the loadout: never send the player to buy a part that blocks the launch
+    .filter((o) => o.cost !== undefined && save.coins >= o.cost && evaluate({ ...save.equipped, [o.slot]: o.tier }).ready)
     .sort((a, b) => (a.slot === 'rocket' ? -1 : b.slot === 'rocket' ? 1 : a.cost - b.cost))
 
   if (affordable.length > 0) {
@@ -106,7 +107,7 @@ export function computeNextGoal(report: RunReport, save: Save): NextGoal {
   if (!playedToday(save.daily) && report.mode !== 'daily') {
     return {
       title: 'Today’s Daily Star is waiting',
-      detail: 'Same sky for everyone — bonus coins & streak XP!',
+      detail: 'Same sky for everyone — bonus coins & XP!',
       actionLabel: 'PLAY DAILY',
       kind: 'daily',
     }

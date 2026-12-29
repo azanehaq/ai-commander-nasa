@@ -150,7 +150,7 @@ input { -webkit-user-select: text; user-select: text; }
   .play-missions { flex-direction: row; flex-wrap: nowrap; right: calc(92px + var(--safe-area-inset-right,env(safe-area-inset-right))); top: calc(16px + var(--safe-area-inset-top,env(safe-area-inset-top))); }
   .play-mission { max-width: 165px; }
 }
+/* Phone held sideways: the top row is full (battery, score, sound), the bottom left corner is free. */
 @media (max-height: 500px) and (min-width: 600px) {
-  .play-missions { top: calc(12px + var(--safe-area-inset-top,env(safe-area-inset-top))); }
-  .play-mission { max-width: 150px; }
+  .play-missions { top: auto; right: auto; bottom: calc(10px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom))); left: calc(12px + var(--safe-area-inset-left,env(safe-area-inset-left))); }
 }

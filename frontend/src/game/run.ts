@@ -19,6 +19,16 @@ export interface RunSetup {
   mode: RunMode; roster: string[]; day?: string
   bonusSlow: number // extra slow-motion charges from the commander level
   missions?: RunMission[]
+  gapHintSeen?: boolean
+  rhythmPlanets?: 0 | 1 | 2
+  gapChance?: number
+  runSeconds?: number
+  trapRate?: number
+  spotWeight?: number
+  eclipseWeight?: number
+  flareWeight?: number
+  boss?: boolean
+  label?: string
 }
 
 export function runConfig(s: RunSetup): RunConfig {
@@ -35,15 +45,24 @@ export function runConfig(s: RunSetup): RunConfig {
     slowSeconds: SLOW_SECONDS[l.orbit],
     aiHints: s.aiHints,
     roster: s.roster,
-    label: s.mode === 'normal' ? undefined : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE',
+    label: s.label ?? (s.mode === 'normal' ? undefined : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE'),
     missions: s.missions,
+    gapHintSeen: s.gapHintSeen,
+    rhythmPlanets: s.rhythmPlanets,
+    gapChance: s.gapChance,
+    runSeconds: s.runSeconds,
+    trapRate: s.trapRate,
+    spotWeight: s.spotWeight,
+    eclipseWeight: s.eclipseWeight,
+    flareWeight: s.flareWeight,
+    boss: s.boss,
   }
 }
 
 export interface RunStats {
   survived: boolean; score: number; hits: number; perfects: number; planetsSeen: number; wrongTaps: number
   accuracy: number; bestCombo: number; outsmarted: number; found: string[]
-  livesLeft?: number; slowUsed?: number; predicted?: number; wrongKinds?: Partial<Record<Kind | 'none', number>>
+  livesLeft?: number; slowUsed?: number; predicted?: number; sawGap?: boolean; wrongKinds?: Partial<Record<Kind | 'none', number>>
 }
 
 export interface CoinLine { label: string; coins: number }

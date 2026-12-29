@@ -142,6 +142,8 @@ export const sfx = {
   scan: () => tone(300, 0.5, 'sine', 0.04, 0, 1200),
   /** Soft chime when a run mission completes. */
   mission: () => { tone(659, 0.09, 'sine', 0.055); tone(988, 0.16, 'triangle', 0.045, 0.06) },
+  /** Harmonic sparkle when predicting a hidden transit inside a data gap. */
+  predict: () => [587, 880, 1175].forEach((f, i) => tone(f, 0.18, 'sine', 0.05, i * 0.04)),
   success: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.06, i * 0.09)),
   failure: () => [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.06, i * 0.12)),
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bonusSlow, levelInfo, levelReward, nextUnlock, rankFor, xpForLevel } from '../src/game/level'
 import { cleanName, NAME_MAX, randomName } from '../src/game/name'
 import { settle } from '../src/game/progress'
-import { freshSave, loadSave } from '../src/game/save'
+import { freshSave, loadSave, SAVE_VERSION } from '../src/game/save'
 import { makeSetup } from '../src/game/setup'
 import { MAX_LEVEL } from '../src/game/tuning'
 import type { RunStats } from '../src/game/run'
@@ -52,7 +52,7 @@ describe('old saves', () => {
   it('keeps the rank and pays nothing twice', () => {
     for (const [careerScore, rank] of [[0, 'Cadet'], [15_000, 'Explorer'], [70_000, 'Mission Specialist'], [200_000, 'Elite Commander']] as const) {
       const s = load({ version: 2, careerScore, runs: 6, coins: 321, firstRunDone: true, album: { 'K00830.01': { at: '2026-12-20', seen: true, dupes: 1 } } })
-      expect(s.version).toBe(4)
+      expect(s.version).toBe(SAVE_VERSION)
       expect(s.coins).toBe(321)
       expect(Object.keys(s.album)).toEqual(['K00830.01'])
       expect(rankFor(levelInfo(s.xp).level).name).toBe(rank)

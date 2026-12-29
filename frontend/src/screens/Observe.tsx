@@ -14,7 +14,7 @@ import { canOfferRewarded, isAdBusy, setGameplay, showAd, watchPlatform } from '
 const SOUNDS: Record<Sound, (d: SoundDetail) => void> = {
   perfect: (d) => sfx.hit(typeof d === 'number' ? d : 1, true), good: (d) => sfx.hit(typeof d === 'number' ? d : 1, false),
   miss: sfx.deploy, wrong: (d) => sfx.trap(typeof d === 'string' ? d : 'none'), over: sfx.failure, complete: sfx.success,
-  slow: sfx.scan, bonus: sfx.go, whoosh: sfx.whoosh, mission: sfx.mission,
+  slow: sfx.scan, bonus: sfx.go, whoosh: sfx.whoosh, mission: sfx.mission, predict: sfx.predict,
 }
 const FREEZE_MS = 60
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -71,12 +71,7 @@ export function Observe({ setup, sound, shake, coins, onSpend, onToggleSound, on
 
     const finish = () => {
       choosing = false
-      doneRef.current({
-        survived: game.over === 'complete', score: game.score, hits: game.hits, perfects: game.perfects,
-        planetsSeen: game.planetsSeen, wrongTaps: game.wrongTaps, accuracy: game.accuracy, bestCombo: game.bestCombo,
-        outsmarted: game.outsmarted, found: game.found,
-        livesLeft: game.lives, slowUsed: game.slowUsed, predicted: game.predicted, wrongKinds: { ...game.wrongKinds },
-      }, adOffered)
+      doneRef.current(game.stats(), adOffered)
     }
     const revive = () => {
       if (!game.revive(REVIVE_LIVES)) return

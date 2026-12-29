@@ -1,5 +1,23 @@
 # AI Commander: Planet Hunter — Retention & Depth Plan
 
+## 0. Progress checklist (update after every phase)
+
+Work happens on `main`; every finished phase is committed and pushed (Vercel deploys it).
+
+- [x] **Phase A** run missions, near-miss feedback, next goal (save v4)
+- [x] **Phase B** transit rhythm, data gaps, PREDICTED bonus, two-planet stars, orbits on the star view (save v5)
+- [ ] **Phase C** star map campaign, bosses (save v6)
+- [ ] **Phase D** achievements, daily missions, weekly star, Mission Control (save v7)
+- [ ] **Phase E** polish, accessibility, first-session audit
+
+Decisions that differ from the plan below (the code and tests are the truth):
+
+- **Two planets orbit in a 3:2 resonance, a quarter period apart** (`RHYTHM_RESONANCE`). They can never transit together, so no transit is ever dropped.
+- **Missions are rolled from a forecast of the run** (`game/forecast.ts`), so none can be impossible.
+- **A badly timed tap inside a data gap costs the combo, never a life.** The PREDICTED bonus is +100 x multiplier.
+- **Never change `xpToNext`:** saves store XP, so a steeper curve takes levels from live players. Tune the XP that runs give instead.
+- **Every save version bump** adds a sample to `OLD_SAVES` in `tests/migration.test.ts`.
+
 ## 1. Diagnosis of the Current Loop
 
 ### What keeps players right now

@@ -1,7 +1,7 @@
 // Canvas 2D drawing of the engine state: parallax starfield, the observed star, the light curve and the HUD.
 // Performance: gradients are baked into cached offscreen sprites; per frame only fills, strokes and drawImage.
 import { GOOD, type Engine } from './engine'
-import { DURATION_U, RED_LINE, type Kind, type SignalEvent } from './signal'
+import { DURATION_U, RED_LINE, type DataGap, type Kind, type RhythmTrack, type SignalEvent } from './signal'
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 const TONE = { good: '#4ade80', bad: '#f87171', info: '#fbbf24', ai: '#c4b5fd' } as const
@@ -199,9 +199,38 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
   trace(ctx, g, x0, scanX, scanX, ppu, base, H)
   ctx.strokeStyle = 'rgba(56,189,248,0.18)'; ctx.lineWidth = 9; ctx.stroke()
   ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2.5; ctx.stroke()
-  trace(ctx, g, scanX, w, scanX, ppu, base, H)
-  ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 7; ctx.stroke()
-  ctx.strokeStyle = '#8796ad'; ctx.lineWidth = 2; ctx.stroke()
+
+  // Unread curve ahead of the scan line: clip out data gap interiors so the hidden dip stays a true rhythm prediction.
+  const aheadGaps = g.gaps.filter((gap) => {
+    const gx1 = scanX + (gap.end - g.pos) * ppu
+    return gx1 > scanX && scanX + (gap.start - g.pos) * ppu < w
+  })
+  if (aheadGaps.length === 0) {
+    trace(ctx, g, scanX, w, scanX, ppu, base, H)
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 7; ctx.stroke()
+    ctx.strokeStyle = '#8796ad'; ctx.lineWidth = 2; ctx.stroke()
+  } else {
+    ctx.save()
+    ctx.beginPath()
+    let cursor = scanX
+    const sorted = [...aheadGaps].sort((a, b) => a.start - b.start)
+    for (const gap of sorted) {
+      const gx0 = Math.max(scanX, scanX + (gap.start - g.pos) * ppu)
+      const gx1 = Math.min(w, scanX + (gap.end - g.pos) * ppu)
+      if (gx0 > cursor) ctx.rect(cursor, 0, gx0 - cursor, h)
+      cursor = Math.max(cursor, gx1)
+    }
+    if (cursor < w) ctx.rect(cursor, 0, w - cursor, h)
+    ctx.clip()
+    trace(ctx, g, scanX, w, scanX, ppu, base, H)
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 7; ctx.stroke()
+    ctx.strokeStyle = '#8796ad'; ctx.lineWidth = 2; ctx.stroke()
+    ctx.restore()
+  }
+
+  // Draw frosted cloud/static overlays for data gaps ahead of the scan line.
+  drawDataGaps(ctx, g, L, w, aheadGaps)
+
   const dotY = base + g.valueAt(g.pos) * H
   disc(ctx, scanX, dotY, 6, '#ffffff')
 
@@ -216,6 +245,9 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
     if (hit.perfect) { ctx.beginPath(); ctx.arc(scanX, dotY, 4 + k * 24, 0, Math.PI * 2); ctx.stroke() }
     ctx.globalAlpha = 1
   }
+
+  // Rhythm tick marks on the timeline once a periodic planet has been seen RHYTHM_REVEAL_TRANSITS times.
+  drawRhythmTicks(ctx, g, L, w)
 
   // Markers on judged events; in the first run, a hint on the next upcoming one
   let hinted = !(g.teach && g.t < g.practiceSeconds + 2)
@@ -238,8 +270,22 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
     }
   }
 
+  // First-time data-gap teaching hint
+  const gapHint = teaching ? null : g.activeGapHint
+  if (gapHint) {
+    const mid = scanX + ((gapHint.start + gapHint.end) / 2 - g.pos) * ppu
+    const msg = 'DATA GAP: follow the rhythm ticks!'
+    const size = fs * 0.85
+    ctx.font = `700 ${size}px ${FONT}`
+    const half = ctx.measureText(msg).width / 2 + 10
+    const cx = Math.max(x0 + half + 6, Math.min(w - half - 6, mid))
+    ctx.fillStyle = 'rgba(14,116,144,0.88)'
+    ctx.beginPath(); ctx.roundRect(cx - half, rowY - size, half * 2, size * 2, size * 0.6); ctx.fill()
+    text(ctx, msg, cx, rowY, size, '#cffafe', 'center')
+  }
+
   // AI Scientist: one-line bubble above the next hinted dip (real CNN score of that Kepler curve)
-  const hint = teaching ? null : g.activeHint
+  const hint = teaching || gapHint ? null : g.activeHint
   if (hint?.hint) {
     const x = scanX + (hint.center - g.pos) * ppu
     const msg = `AI: ${hint.hint.planet ? 'Looks like a planet!' : 'Probably nothing'} (${Math.round(hint.hint.score * 100)}%)`
@@ -255,7 +301,7 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
 
   // HUD
   ctx.fillStyle = 'rgba(31,41,55,0.9)'; ctx.fillRect(0, 0, w, 4)
-  ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 0, (w * g.t) / g.runSeconds, 4)
+  ctx.fillStyle = g.boss ? '#f43f5e' : '#7dd3fc'; ctx.fillRect(0, 0, (w * g.t) / g.runSeconds, 4)
   const top = fs * 2
   battery(ctx, 12, top, g.lives, g.maxLives, g.t - g.lastWrongAt < 0.4 && !g.safe)
   text(ctx, String(g.score), w / 2, top, fs * 1.9, '#ffffff', 'center')
@@ -314,12 +360,54 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
   }
 }
 
-/** The observed star, with whatever is happening at the scan line drawn on it. Uses the same events as the curve. */
+/** Drawn radius of a transiting planet. */
+const planetR = (R: number, h: number | undefined) => R * Math.min(0.42, Math.max(0.16, Math.sqrt(h ?? 0.3) * 0.42))
+
+/** Place of a periodic planet on its ring: in front of the star exactly while its dip passes the line, behind it otherwise. */
+function orbit(pos: number, tr: RhythmTrack, rx: number, R: number) {
+  const rp = planetR(R, tr.curve.h)
+  const du = ((((pos - tr.firstCenter) / tr.period + 0.5) % 1 + 1) % 1 - 0.5) * tr.period // u from the nearest transit
+  const cross = (rx / (R + rp)) * (DURATION_U / 2) // time from ring edge to centre at the speed of the dip
+  if (Math.abs(du) <= cross) return { front: true, x: (du / cross) * rx, rp }
+  const k = ((du < 0 ? du + tr.period : du) - cross) / (tr.period - 2 * cross)
+  return { front: false, x: Math.cos(k * Math.PI) * rx, rp }
+}
+
+/** The observed star, with orbiting rhythm planets and whatever is happening at the scan line. */
 function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]) {
   const { cx, cy, R } = L.star
+  const clipW = L.x0 > 0 ? L.x0 : L.scanX * 4.5
   let e: SignalEvent | null = null
   for (const ev of g.events) if (Math.abs(g.pos - ev.center) < ev.half) { e = ev; break }
   const x = e ? g.pos - e.center : 0
+
+  // Boss star pulsar/accretion ring (lightweight stroked arcs, zero per-frame gradients)
+  if (g.boss) {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(g.t * 0.4)
+    ctx.strokeStyle = 'rgba(244,63,94,0.38)'
+    ctx.lineWidth = 3
+    ctx.beginPath(); ctx.ellipse(0, 0, R * 1.48, R * 0.44, 0.25, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = 'rgba(251,191,36,0.35)'
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.ellipse(0, 0, R * 1.32, R * 0.34, -0.35, 0, Math.PI * 2); ctx.stroke()
+    ctx.restore()
+  }
+
+  const maxRx = L.x0 > 0 ? Math.max(R * 1.15, (L.x0 / 2) - 8) : R * 1.8
+  // Orbiting rhythm rings behind the star
+  for (const tr of g.tracks) {
+    const rx = Math.min(maxRx, R * (tr.id === 0 ? 1.28 : 1.5))
+    const ry = R * (0.28 + tr.id * 0.08)
+    ctx.strokeStyle = hexA(tr.color, g.trackRevealed(tr.id) ? 0.36 : 0.16)
+    ctx.lineWidth = 1.25
+    ctx.setLineDash([4, 4])
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke()
+    ctx.setLineDash([])
+    const o = orbit(g.pos, tr, rx, R)
+    if (!o.front) disc(ctx, cx + o.x, cy - Math.sqrt(Math.max(0, 1 - (o.x / rx) ** 2)) * ry, Math.max(3, R * 0.1), tr.color)
+  }
 
   // Glitch: the whole view jitters
   let jx = 0
@@ -328,13 +416,34 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
 
   const sprite = starSprite(R, type[0], type[1])
   ctx.drawImage(sprite, cx - R * 2 + jx, cy - R * 2)
-  if (!e) return
+
+  // Front half of orbital rings + planets passing in front (keeps rhythm readable even inside a data gap!)
+  for (const tr of g.tracks) {
+    const rx = Math.min(maxRx, R * (tr.id === 0 ? 1.28 : 1.5))
+    const ry = R * (0.28 + tr.id * 0.08)
+    ctx.strokeStyle = hexA(tr.color, g.trackRevealed(tr.id) ? 0.55 : 0.25)
+    ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); ctx.stroke()
+    const o = orbit(g.pos, tr, rx, R)
+    if (o.front) {
+      const px = cx + o.x, py = cy + Math.sqrt(Math.max(0, 1 - (o.x / rx) ** 2)) * ry
+      disc(ctx, px, py, o.rp, '#020308')
+      ctx.strokeStyle = tr.color; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.arc(px, py, o.rp, 0, Math.PI * 2); ctx.stroke()
+    }
+  }
+
+  if (!e || !clipW || e.trackId !== undefined) return // a periodic planet is already drawn on its ring
+  ctx.save()
+  if (L.x0 > 0) {
+    ctx.beginPath(); ctx.rect(0, 0, L.x0, cy + R * 2.4); ctx.clip()
+  }
 
   if (e.kind === 'planet' || e.kind === 'eclipse') {
     // In sync with the dip: first contact when the dip starts, last contact when it ends.
     const d = x / (DURATION_U / 2)
-    const rp = e.kind === 'planet' ? R * Math.min(0.42, Math.max(0.16, Math.sqrt(e.curve?.h ?? 0.3) * 0.42)) : R * COMPANION
-    if (Math.abs(d) > 1.8) return
+    const rp = e.kind === 'planet' ? planetR(R, e.curve?.h) : R * COMPANION
+    if (Math.abs(d) > 1.35) { ctx.restore(); return }
     const px = cx + d * (R + rp), py = cy + R * (e.kind === 'planet' ? 0.18 : 0.08)
     if (e.kind === 'eclipse') {
       // Companion star in a contrasting colour, dimmer than the main star
@@ -345,9 +454,11 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
     } else {
       ctx.fillStyle = '#020308'
       ctx.beginPath(); ctx.arc(px, py, rp, 0, Math.PI * 2); ctx.fill()
-      ctx.strokeStyle = 'rgba(186,230,253,0.35)'; ctx.lineWidth = 1.5
+      ctx.strokeStyle = 'rgba(186,230,253,0.35)'
+      ctx.lineWidth = 1.8
       ctx.beginPath(); ctx.arc(px, py, rp, Math.PI * 0.8, Math.PI * 1.5); ctx.stroke()
     }
+    ctx.restore()
     return
   }
   const v = e.depthAt(x) // the same number the curve draws
@@ -385,6 +496,71 @@ function drawStar(ctx: Ctx, g: Engine, L: Layout, type: [string, string, number]
       ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '125,211,252'},${0.25 + Math.random() * 0.4})`
       ctx.fillRect(cx - R * 1.6 + Math.random() * R * 0.4, cy + (Math.random() * 2 - 1) * R * 1.2, R * (1.2 + Math.random() * 1.6), 1 + Math.random() * 3)
     }
+  }
+  ctx.restore()
+}
+
+/** Draws frosted cloud/static overlays for data gaps ahead of the scan line. */
+function drawDataGaps(ctx: Ctx, g: Engine, L: Layout, w: number, aheadGaps: DataGap[]) {
+  const { scanX, ppu, top, H, fs } = L
+  const boxH = H * 1.55
+  for (const gap of aheadGaps) {
+    const gx0 = Math.max(scanX, scanX + (gap.start - g.pos) * ppu)
+    const gx1 = Math.min(w, scanX + (gap.end - g.pos) * ppu)
+    const gw = gx1 - gx0
+    if (gw <= 2) continue
+    ctx.fillStyle = 'rgba(15,23,42,0.78)'
+    ctx.fillRect(gx0, top, gw, boxH)
+    // Subtle diagonal static bands (cheap strokes, no gradients)
+    ctx.save()
+    ctx.beginPath(); ctx.rect(gx0, top, gw, boxH); ctx.clip()
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    for (let sx = gx0 - boxH; sx < gx1 + 12; sx += 18) {
+      ctx.moveTo(sx, top + boxH)
+      ctx.lineTo(sx + boxH * 0.6, top)
+    }
+    ctx.stroke()
+    ctx.restore()
+    // Dashed vertical borders
+    ctx.strokeStyle = 'rgba(56,189,248,0.5)'
+    ctx.lineWidth = 1.5
+    ctx.setLineDash([5, 5])
+    ctx.beginPath()
+    ctx.moveTo(gx0, top); ctx.lineTo(gx0, top + boxH)
+    ctx.moveTo(gx1, top); ctx.lineTo(gx1, top + boxH)
+    ctx.stroke()
+    ctx.setLineDash([])
+    if (gw >= 54) text(ctx, 'DATA GAP', (gx0 + gx1) / 2, top + fs * 0.85, Math.max(11, fs * 0.68), '#7dd3fc', 'center')
+  }
+}
+
+/** Draws colour + shape rhythm ticks on the baseline for upcoming transits of revealed periodic planets. */
+function drawRhythmTicks(ctx: Ctx, g: Engine, L: Layout, w: number) {
+  const { scanX, ppu, base, H, x0 } = L
+  for (const e of g.events) {
+    if (e.trackId === undefined || e.resolved) continue
+    if (!g.trackRevealed(e.trackId)) continue
+    const x = scanX + (e.center - g.pos) * ppu
+    if (x < x0 || x > w) continue
+    const col = g.tracks[e.trackId]?.color ?? '#22d3ee'
+    // Vertical rhythm guide tick
+    ctx.strokeStyle = hexA(col, e.inGap ? 0.9 : 0.55)
+    ctx.lineWidth = e.inGap ? 2 : 1.5
+    ctx.setLineDash(e.inGap ? [3, 3] : [])
+    ctx.beginPath(); ctx.moveTo(x, base - H * 0.36); ctx.lineTo(x, base + H * 0.14); ctx.stroke()
+    ctx.setLineDash([])
+    // Shape badge: diamond for Planet A (cyan), triangle for Planet B (amber)
+    const my = base - H * 0.42
+    ctx.fillStyle = col
+    ctx.beginPath()
+    if (e.trackId === 0) {
+      ctx.moveTo(x, my - 6); ctx.lineTo(x + 5, my); ctx.lineTo(x, my + 6); ctx.lineTo(x - 5, my); ctx.closePath()
+    } else {
+      ctx.moveTo(x, my - 6); ctx.lineTo(x + 6, my + 5); ctx.lineTo(x - 6, my + 5); ctx.closePath()
+    }
+    ctx.fill()
   }
 }
 

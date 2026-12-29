@@ -115,6 +115,8 @@ export function settle(save: Save, setup: RunSetup, stats: RunStats, day: string
     xp: xpAfter, levelRewarded: Math.max(save.levelRewarded, level),
     album, milestones,
     missionsCompleted: save.missionsCompleted + doneMissions.length,
+    gapHintSeen: save.gapHintSeen || !!stats.sawGap,
+    predictedTotal: save.predictedTotal + (stats.predicted ?? 0),
     best: setup.mode === 'normal'
       ? { ...save.best, [setup.sector]: { score: Math.max(prev?.score ?? 0, stats.score), stars: Math.max(prev?.stars ?? 0, r.stars) } }
       : save.best,

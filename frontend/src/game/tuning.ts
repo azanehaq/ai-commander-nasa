@@ -167,7 +167,16 @@ export const DAILY_STREAK_CAP = 7 // ...counting at most this many days
 
 // ---- run missions ----
 export const MISSION_COINS = [6, 10, 14, 18, 25] as const // coins per completed mission, by sector 1..5
-export const MISSION_XP = 10 // XP per completed mission
+export const MISSION_XP = 5 // XP per completed mission
 export const MISSION_ALL_BONUS = 10 // extra coins for completing all 3 missions in one run
 export const MISSIONS_PER_RUN = 3
 
+// ---- transit rhythm & data gaps ----
+export const RHYTHM_PERIOD = [6.2, 7.8] as const // orbit period range (in u) of the first periodic planet; never below 5.2
+export const RHYTHM_RESONANCE = 1.5 // the second planet's period, as a multiple of the first (see the engine before changing)
+export const RHYTHM_REVEAL_TRANSITS = 2 // transits seen before timeline rhythm ticks appear
+export const DATA_GAP_WIDTH = [1.35, 1.85] as const // cloud cover width (in u) centered on a predictable planet
+export const DATA_GAP_CHANCE = [0, 0.3, 0.4, 0.5, 0.6] as const // by sector 1..5 (0 on teach run)
+export const MIN_GAP_SPACING = 12 // minimum distance (in u) between two data gaps so they feel special
+export const PREDICT_BONUS_POINTS = 100 // extra points (x multiplier) for hitting a planet inside a data gap
+export const MIN_EVENT_GAP = 0.28 // minimum clear baseline (in u) between any two events

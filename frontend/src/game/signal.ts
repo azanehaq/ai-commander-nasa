@@ -39,6 +39,27 @@ export interface SignalEvent extends Body {
   hint?: { planet: boolean; score: number; judged: boolean }
   /** The crossing sound has played (planets only). */
   crossed?: boolean
+  /** Periodic planet track (0 = primary cyan, 1 = secondary amber). Undefined for non-periodic events. */
+  trackId?: 0 | 1
+  /** Sequential transit index on this track (0, 1, 2...). */
+  trackIndex?: number
+  /** True when this planet's center lies inside a scheduled data gap. */
+  inGap?: boolean
+}
+
+export interface DataGap {
+  start: number
+  end: number
+  /** The predictable periodic planet center inside this gap. */
+  center: number
+}
+
+export interface RhythmTrack {
+  id: 0 | 1
+  curve: Curve
+  period: number
+  firstCenter: number
+  color: string
 }
 
 /** Planets stay above this line, eclipsing binaries cross it. Matches RED_LINE_H in tools/export_curves.py. */
@@ -89,6 +110,9 @@ function flare(rng: Rng): Body { // jumps up fast, fades slowly
     },
   }
 }
+
+/** Half width (u) of the curve section each kind can take at most; the engine uses it to fit events between transits. */
+export const HALF: Record<Kind, number> = { planet: 1.1 * DURATION_U, eclipse: 1.1 * DURATION_U, flat: 1.8 * DURATION_U, spot: 1.2, spike: 0.3, flare: 0.6 }
 
 export function makeEvent(kind: Kind, start: number, rng: Rng, curve?: Curve): SignalEvent {
   let body: Body

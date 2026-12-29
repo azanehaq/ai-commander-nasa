@@ -7,7 +7,7 @@ import { MAX_SECTOR, OLD_RANK_SCORES, PAINTS, PRICES, RANKS, SLOTS, XP_RUN, type
 
 const SAVE_KEY = 'ai-commander-planet-hunter'
 const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 /** One album card. `at`: UTC day it was found. `seen`: opened in the album since it was found. */
 export interface CardState { at: string; seen: boolean; dupes: number }
@@ -40,6 +40,9 @@ export interface Save {
   paint: string // spacecraft paint id
   // ---- added in version 4 ----
   missionsCompleted: number
+  // ---- added in version 5 ----
+  gapHintSeen: boolean
+  predictedTotal: number
 }
 
 export function freshSave(): Save {
@@ -50,6 +53,7 @@ export function freshSave(): Save {
     album: {}, milestones: 0, daily: { lastPlayed: null, streak: 0, bestStreak: 0, lastScore: 0, lastStars: 0 },
     xp: 0, levelRewarded: 1, name: null, nameAsked: false, paint: PAINTS[0].id,
     missionsCompleted: 0,
+    gapHintSeen: false, predictedTotal: 0,
   }
 }
 
@@ -58,7 +62,7 @@ function migrate(raw: unknown): Save {
   const s = freshSave()
   if (!raw || typeof raw !== 'object') return s
   const r = raw as Partial<Save>
-  // v1 -> v2: album, milestones, daily. v2 -> v3: levels, name, paint. v3 -> v4: missionsCompleted.
+  // v1->v2: album/milestones/daily. v2->v3: levels/name/paint. v3->v4: missionsCompleted. v4->v5: gapHintSeen/predictedTotal.
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
   const tier = (v: unknown) => Math.max(0, Math.min(3, Math.floor(num(v, 0))))
   for (const slot of SLOTS) {
@@ -105,6 +109,10 @@ function migrate(raw: unknown): Save {
   }
   if (v >= 4) {
     s.missionsCompleted = Math.max(0, Math.floor(num(r.missionsCompleted, 0)))
+  }
+  if (v >= 5) {
+    s.gapHintSeen = !!r.gapHintSeen
+    s.predictedTotal = Math.max(0, Math.floor(num(r.predictedTotal, 0)))
   }
   return s
 }

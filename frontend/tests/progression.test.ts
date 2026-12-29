@@ -13,10 +13,10 @@ import { dailySetup, makeSetup } from '../src/game/setup'
 import type { Curve, SignalEvent } from '../src/game/signal'
 import { MAX_SECTOR, OLD_RANK_SCORES, PRICES, RANK_REWARD, REVIVE_COINS, REVIVE_LIVES, SECTORS, SLOTS } from '../src/game/tuning'
 
-/** error: timing spread in seconds. skip: share of planets not tapped. fooled: share of traps tapped. */
-interface Skill { name: string; error: number; skip: number; fooled: number }
-const CASUAL: Skill = { name: 'Casual', error: 0.12, skip: 0.15, fooled: 0.2 }
-const SKILLED: Skill = { name: 'Skilled', error: 0.05, skip: 0.02, fooled: 0.03 }
+/** error: timing spread in seconds. skip: share of planets not tapped. fooled: share of traps tapped. blind: share of planets in data gaps not tapped. */
+interface Skill { name: string; error: number; skip: number; fooled: number; blind: number }
+const CASUAL: Skill = { name: 'Casual', error: 0.12, skip: 0.15, fooled: 0.2, blind: 0.55 }
+const SKILLED: Skill = { name: 'Skilled', error: 0.05, skip: 0.02, fooled: 0.03, blind: 0.1 }
 
 function playRun(setup: RunSetup, skill: Skill, rng: () => number): RunStats {
   const g = new Engine(curves as Curve[], runConfig(setup))
@@ -24,15 +24,12 @@ function playRun(setup: RunSetup, skill: Skill, rng: () => number): RunStats {
   const gauss = () => (rng() + rng() + rng() + rng() - 2) * 1.73
   while (!g.over) {
     for (const e of g.events) {
-      if (!plan.has(e)) plan.set(e, rng() < (e.kind === 'planet' ? 1 - skill.skip : skill.fooled) ? gauss() * skill.error : Infinity)
+      if (!plan.has(e)) plan.set(e, rng() < (e.inGap ? 1 - skill.blind : e.kind === 'planet' ? 1 - skill.skip : skill.fooled) ? gauss() * skill.error : Infinity)
       if ((g.pos - e.center) / g.speed >= plan.get(e)!) { plan.set(e, Infinity); g.tap() }
     }
     g.update(1 / 60)
   }
-  return {
-    survived: g.over === 'complete', score: g.score, hits: g.hits, perfects: g.perfects, planetsSeen: g.planetsSeen, wrongTaps: g.wrongTaps,
-    accuracy: g.accuracy, bestCombo: g.bestCombo, outsmarted: g.outsmarted, found: g.found,
-  }
+  return g.stats()
 }
 
 /** Buys the cheapest next part that still flies, as long as there is money. */
@@ -132,5 +129,30 @@ describe('revive for coins', () => {
     expect(g.over).toBe('lost')
     expect(g.revive(REVIVE_LIVES)).toBe(true)
     expect([g.over, g.lives]).toEqual([null, REVIVE_LIVES])
+  })
+})
+
+describe('rhythm mastery vs react-only', () => {
+  it('rewards players who predict data-gap transits from rhythm', () => {
+    const runBot = (usesRhythm: boolean, seed: number) => {
+      const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 8 }, 3, seed), gapChance: 0.75 }
+      const g = new Engine(curves as Curve[], runConfig(setup))
+      while (!g.over) {
+        const target = g.events.find((e) => e.kind === 'planet' && !e.resolved && Math.abs(e.center - g.pos) < 0.03)
+        if (target && (usesRhythm || !target.inGap)) g.tap()
+        g.update(1 / 60)
+      }
+      return { score: g.score, predicted: g.predicted, survived: g.over === 'complete' }
+    }
+    const seeds = [101, 102, 103, 104, 105, 106]
+    const react = seeds.map((s) => runBot(false, s))
+    const rhythm = seeds.map((s) => runBot(true, s))
+    const avg = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)
+    console.table([
+      { bot: 'ReactOnly (skips gaps)', 'avg score': avg(react.map((r) => r.score)), 'avg predicted': avg(react.map((r) => r.predicted)) },
+      { bot: 'RhythmBot (predicts)', 'avg score': avg(rhythm.map((r) => r.score)), 'avg predicted': avg(rhythm.map((r) => r.predicted)) },
+    ])
+    expect(avg(rhythm.map((r) => r.score))).toBeGreaterThan(avg(react.map((r) => r.score)))
+    expect(avg(rhythm.map((r) => r.predicted))).toBeGreaterThanOrEqual(2)
   })
 })
