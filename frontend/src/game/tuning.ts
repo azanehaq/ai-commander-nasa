@@ -115,8 +115,8 @@ export const RANKS: { name: string; minLevel: number }[] = [
 export const RANK_REWARD = [0, 100, 250, 500] // extra coins on promotion (index matches RANKS)
 export const OLD_RANK_SCORES = [0, 15_000, 60_000, 180_000] // career scores of the ranks before levels existed (old saves)
 
-/** Spacecraft paints: [tube light, tube dark, body light, body dark]. */
-export interface Paint { id: string; name: string; level: number; tube: [string, string]; body: [string, string] }
+/** Spacecraft paints, unlocked by a commander level or by beating a sector's boss: [tube light, tube dark, body light, body dark]. */
+export interface Paint { id: string; name: string; level?: number; boss?: number; tube: [string, string]; body: [string, string] }
 export const PAINTS: Paint[] = [
   { id: 'standard', name: 'Standard', level: 1, tube: ['#f1f5f9', '#64748b'], body: ['#fcd34d', '#b45309'] },
   { id: 'crimson', name: 'Crimson', level: 5, tube: ['#fecaca', '#b91c1c'], body: ['#e2e8f0', '#475569'] },
@@ -124,6 +124,11 @@ export const PAINTS: Paint[] = [
   { id: 'violet', name: 'Violet', level: 20, tube: ['#e9d5ff', '#7e22ce'], body: ['#a5f3fc', '#0e7490'] },
   { id: 'stealth', name: 'Stealth', level: 30, tube: ['#64748b', '#0f172a'], body: ['#fb923c', '#9a3412'] },
   { id: 'gold', name: 'Solid Gold', level: 50, tube: ['#fef3c7', '#d97706'], body: ['#fde047', '#a16207'] },
+  { id: 'boss1', name: 'Gatekeeper', boss: 1, tube: ['#a5f3fc', '#0e7490'], body: ['#fecdd3', '#be123c'] },
+  { id: 'boss2', name: 'Twin Crown', boss: 2, tube: ['#f5d0fe', '#a21caf'], body: ['#fef08a', '#ca8a04'] },
+  { id: 'boss3', name: 'Conductor', boss: 3, tube: ['#99f6e4', '#115e59'], body: ['#d9f99d', '#4d7c0f'] },
+  { id: 'boss4', name: 'Devourer', boss: 4, tube: ['#fda4af', '#4c0519'], body: ['#c4b5fd', '#4c1d95'] },
+  { id: 'boss5', name: 'Origin', boss: 5, tube: ['#ffffff', '#38bdf8'], body: ['#ffffff', '#f472b6'] },
 ]
 /** Each level listed here gives one extra slow-motion charge per run, for good. */
 export const SLOW_BONUS_LEVELS = [15, 40]
@@ -164,6 +169,31 @@ export const DAILY_COMPLETE_COINS = 40 // finishing the daily run (all lives not
 export const DAILY_THREE_STAR_COINS = 40 // extra for 3 stars
 export const DAILY_STREAK_COINS = 10 // per day of streak...
 export const DAILY_STREAK_CAP = 7 // ...counting at most this many days
+
+// ---- star map ----
+export type ModifierId = 'calm' | 'noisy' | 'binary' | 'flare' | 'rhythm' | 'gaps' | 'spotted' | 'twin' | 'boss'
+/** What makes a run different. Multipliers unless noted; a missing value means the sector's own. */
+export interface RunMods {
+  noise?: number; trapRate?: number; eclipseWeight?: number; spotWeight?: number; flareWeight?: number
+  rhythmPlanets?: 0 | 1 | 2; gapChance?: number // both absolute
+  runSeconds?: number; boss?: boolean
+}
+export const NODE_MODS: Record<ModifierId, { name: string; hint: string; mods: RunMods }> = {
+  calm: { name: 'Calm Star', hint: 'Few traps and a clean signal.', mods: { trapRate: 0.35, noise: 0.85, gapChance: 0 } },
+  noisy: { name: 'Noisy Star', hint: 'A restless signal. A better camera helps.', mods: { noise: 1.5 } },
+  binary: { name: 'Binary Field', hint: 'Many eclipsing stars. Watch the red line.', mods: { eclipseWeight: 3.5 } },
+  flare: { name: 'Flare Storm', hint: 'Bursts of light. Planets only ever dim a star.', mods: { flareWeight: 4 } },
+  rhythm: { name: 'Rhythm Star', hint: 'Learn the orbit and tap to its beat.', mods: { rhythmPlanets: 1, trapRate: 0.4, gapChance: 0.35 } },
+  gaps: { name: 'Data Gaps', hint: 'Parts of the curve are missing. Predict the transit.', mods: { gapChance: 0.85 } },
+  spotted: { name: 'Spotted Giant', hint: 'Wide starspots. Only narrow dips are planets.', mods: { spotWeight: 5, rhythmPlanets: 1 } },
+  twin: { name: 'Twin Worlds', hint: 'Two planets, two rhythms.', mods: { rhythmPlanets: 2, gapChance: 0.4 } },
+  boss: { name: 'Boss Star', hint: 'Two minutes, two planets, many gaps.', mods: { rhythmPlanets: 2, gapChance: 0.7, trapRate: 0.3 } },
+}
+export const NODE_CLEAR_SECONDS = 60 // first star: last this long (a boss must be survived to the end)
+export const NODE_STAR_ACCURACY = 0.8 // second star: this accuracy, or 2 of the 3 missions
+export const BOSS_SECONDS = 120
+export const BOSS_COINS = [120, 180, 260, 360, 500] as const // first win only, by sector 1..5
+export const BOSS_XP = 80 // first win only
 
 // ---- run missions ----
 export const MISSION_COINS = [6, 10, 14, 18, 25] as const // coins per completed mission, by sector 1..5

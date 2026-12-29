@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { Award, BookOpen, CheckCircle2, Clapperboard, Coins, Orbit, Rocket, Sparkles, Star, Target, Wrench, XCircle } from 'lucide-react'
+import { Award, BookOpen, Crown, Map as MapIcon, CheckCircle2, Clapperboard, Coins, Orbit, Rocket, Sparkles, Star, Target, Wrench, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sfx } from '../audio/sound'
 import { Avatar, useCommander } from '../components/Commander'
@@ -9,11 +9,14 @@ import { LevelPanel, xpSeconds } from '../components/Level'
 import { CardFront } from '../components/PlanetCard'
 import { Sparkle } from '../components/Sparkle'
 import { BY_KOI, PLANETS } from '../game/album'
+import { chosenNode, NODE_BY_ID } from '../game/campaign'
 import { computeNearMisses, computeNextGoal, type NextGoal } from '../game/nextGoal'
 import type { RunReport } from '../game/progress'
 import type { Save } from '../game/save'
+import { NODE_CLEAR_SECONDS } from '../game/tuning'
 
 const STAR_LABELS = ['Survived', 'Accuracy 80%+', 'Combo 10+']
+const NODE_STAR_LABELS = [`Lasted ${NODE_CLEAR_SECONDS} s`, 'Survived, 2 missions or 80%', 'Survived, all missions']
 const STAR_DELAY = 0.45 // seconds between stars
 const COUNT_START = 1.5 // coin count starts after the stars
 
@@ -56,16 +59,19 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
   const shown = useCountUp(reward.coins, COUNT_START, reduce)
   const nearMisses = computeNearMisses(report, save)
   const nextGoal = computeNextGoal(report, save)
+  const node = report.node ? NODE_BY_ID.get(report.node) : undefined
+  const upNext = chosenNode(save)
   // One sound per earned star, in step with their animation
   useEffect(() => {
     const timers = reward.starsWhy.map((got, i) => got ? setTimeout(() => sfx.select(), (0.3 + i * STAR_DELAY) * 1000) : 0)
     return () => timers.forEach((t) => t && clearTimeout(t))
   }, [reward])
+  useEffect(() => { if (report.cleared) { const t = setTimeout(() => sfx.unlock(), 1700); return () => clearTimeout(t) } }, [report])
   const known = [...new Set(stats.found)].filter((k) => BY_KOI.has(k) && !report.newCards.includes(k))
   const cardsAt = COUNT_START + 0.4
   // After the cards, and not before the XP bar has reached the promotion
   const celebrateAt = Math.max(cardsAt + report.newCards.length * 0.25 + 0.3, COUNT_START + xpSeconds(report.xpBefore, report.xpAfter))
-  const celebrate = !!(report.milestone || report.rankUp)
+  const celebrate = !!(report.milestone || report.rankUp || report.bossBeaten)
   useEffect(() => {
     const timers = report.newCards.map((_, i) => setTimeout(() => sfx.flip(), (cardsAt + i * 0.25) * 1000))
     if (celebrate) timers.push(setTimeout(() => sfx.fanfare(), celebrateAt * 1000))
@@ -84,17 +90,17 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
       <div className="results-top">
       <div className="text-center">
         <div className="mb-1 flex items-center justify-center gap-2 font-display text-sm font-bold text-cyan-200"><Avatar src={me.avatar} className="h-7 w-7" /><span className="truncate">{me.name}</span></div>
-        <div className="hud-label">{report.mode === 'normal' ? `Sector ${report.sector}` : report.mode === 'daily' ? `Daily Star · streak ${report.streak}` : 'Daily Star practice · no rewards'}</div>
+        <div className="hud-label">{node ? `${node.name} · ${node.id}` : report.mode === 'normal' ? `Sector ${report.sector}` : report.mode === 'daily' ? `Daily Star · streak ${report.streak}` : 'Daily Star practice · no rewards'}</div>
         <h1 className="font-display text-2xl font-black text-white">{stats.survived ? 'RUN COMPLETE' : 'OUT OF BATTERY'}</h1>
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-1 font-display text-6xl font-black text-white glow-text tabular-nums">
           {stats.score.toLocaleString()}
         </motion.div>
-        {report.isBest && <div className="mt-1 font-display text-sm font-bold text-amber-300">NEW SECTOR BEST!</div>}
+        {report.isBest && <div className="mt-1 font-display text-sm font-bold text-amber-300">NEW BEST ON THIS STAR!</div>}
         <div className="mt-3 flex justify-center gap-3">
           {reward.starsWhy.map((got, i) => (
             <motion.div key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * STAR_DELAY, type: 'spring', stiffness: 260, damping: 12 }} className="flex w-24 flex-col items-center">
               <Star className={`h-10 w-10 ${got ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`} aria-hidden />
-              <span className={`text-[11px] ${got ? 'text-amber-100' : 'text-slate-500'}`}>{STAR_LABELS[i]}</span>
+              <span className={`text-[11px] text-center leading-tight ${got ? 'text-amber-100' : 'text-slate-500'}`}>{node?.boss && i === 0 ? 'Survived' : (node ? NODE_STAR_LABELS : STAR_LABELS)[i]}</span>
             </motion.div>
           ))}
         </div>
@@ -106,6 +112,12 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
 
       {!practice && <LevelPanel report={report} delay={COUNT_START} />}
       </div>
+
+      {report.cleared && (
+        <p className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300/35 bg-emerald-400/10 px-3 py-2 text-center text-sm font-bold text-emerald-100" role="status">
+          <MapIcon className="h-4 w-4 shrink-0" />{upNext.id !== report.node && upNext.sector === report.sector ? `Star cleared! ${upNext.name} is open` : 'Star cleared!'}
+        </p>
+      )}
 
       {nearMisses.length > 0 && (
         <ul className="mt-3 space-y-1.5" aria-label="So close">
@@ -159,6 +171,7 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
         <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : celebrateAt, type: 'spring' }}
           className="relative mt-4 rounded-2xl border border-amber-300/50 bg-gradient-to-r from-amber-400/20 to-fuchsia-500/20 p-3 text-center" role="status">
           <Sparkle burst={1} />
+          {report.bossBeaten && <div className="flex items-center justify-center gap-2 font-display text-lg font-black text-rose-200"><Crown className="h-5 w-5" />BOSS BEATEN! New paint unlocked</div>}
           {report.rankUp && <div className="flex items-center justify-center gap-2 font-display text-lg font-black text-amber-200"><Award className="h-5 w-5" />PROMOTED: {report.rankUp.toUpperCase()}!</div>}
           {report.milestone && <div className="flex items-center justify-center gap-2 font-display text-base font-bold text-emerald-200"><BookOpen className="h-5 w-5" />Album {Math.round(report.milestone * 100)}% complete!</div>}
           <div className="text-xs text-amber-100/80">Bonus coins added below.</div>
@@ -232,7 +245,7 @@ export function RunResults({ report, save, onDouble, onUpgrade, onAgain, onGoal 
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Button variant="ghost" className="!py-3.5" onClick={onUpgrade}><Wrench className="h-5 w-5" /> HANGAR</Button>
-        <Button variant="ghost" className="!py-3.5" onClick={onAgain}><Rocket className="h-5 w-5" /> {report.mode === 'normal' ? 'LAUNCH AGAIN' : 'PRACTICE'}</Button>
+        <Button variant="ghost" className="!py-3.5" onClick={onAgain}><Rocket className="h-5 w-5" /> {report.mode !== 'normal' ? 'PRACTICE' : upNext.id === report.node ? 'TRY AGAIN' : 'NEXT STAR'}</Button>
       </div>
 
       <CreditLine className="mt-5" />

@@ -6,7 +6,7 @@ Work happens on `main`; every finished phase is committed and pushed (Vercel dep
 
 - [x] **Phase A** run missions, near-miss feedback, next goal (save v4)
 - [x] **Phase B** transit rhythm, data gaps, PREDICTED bonus, two-planet stars, orbits on the star view (save v5)
-- [ ] **Phase C** star map campaign, bosses (save v6)
+- [x] **Phase C** star map campaign, bosses, boss paints (save v6)
 - [ ] **Phase D** achievements, daily missions, weekly star, Mission Control (save v7)
 - [ ] **Phase E** polish, accessibility, first-session audit
 
@@ -16,6 +16,9 @@ Decisions that differ from the plan below (the code and tests are the truth):
 - **Missions are rolled from a forecast of the run** (`game/forecast.ts`), so none can be impossible.
 - **A badly timed tap inside a data gap costs the combo, never a life.** The PREDICTED bonus is +100 x multiplier.
 - **Never change `xpToNext`:** saves store XP, so a steeper curve takes levels from live players. Tune the XP that runs give instead.
+- **First star of a map node = last 60 s** (`NODE_CLEAR_SECONDS`), a boss must be survived. With "survive 90 s" casual players needed 28 runs for sector 1; now 14.
+- **A star keeps the same sky until it is cleared;** replays after that get a new one, so runs stay fresh and the album can be completed.
+- **Bosses give a paint and coins** instead of a foil badge. Boss wins are read from `nodes`, there is no separate `bossesBeaten` field.
 - **Every save version bump** adds a sample to `OLD_SAVES` in `tests/migration.test.ts`.
 
 ## 1. Diagnosis of the Current Loop

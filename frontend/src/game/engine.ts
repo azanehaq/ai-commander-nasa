@@ -7,7 +7,7 @@ import { DURATION_U, HALF, makeEvent, makeNoise, type Curve, type DataGap, type 
 import {
   AI_HINT_CHANCE, AI_OUTSMART_POINTS, AI_THRESHOLD, DATA_GAP_CHANCE, DATA_GAP_WIDTH, MIN_EVENT_GAP, MIN_GAP_SPACING,
   PRACTICE_SECONDS, PREDICT_BONUS_POINTS, RAMP_START, RHYTHM_PERIOD, RHYTHM_RESONANCE, RHYTHM_REVEAL_TRANSITS,
-  RUN_SECONDS, SLOW_COOLDOWN, SLOW_FACTOR, type Sector,
+  RUN_SECONDS, SLOW_COOLDOWN, SLOW_FACTOR, type RunMods, type Sector,
 } from './tuning'
 
 const PERFECT = 0.08 // seconds either side of the dip centre
@@ -39,20 +39,10 @@ export interface RunConfig {
   label?: string
   /** Optional run missions to track live during the run. */
   missions?: RunMission[]
-  /** Number of periodic rhythm planets orbiting the star (0, 1 or 2). */
-  rhythmPlanets?: 0 | 1 | 2
-  /** Chance (0..1) a predictable periodic planet gets hidden by a data gap. */
-  gapChance?: number
+  /** What the star's modifier changes (its noise is already part of noiseMul). */
+  mods?: RunMods
   /** Whether the player has already seen the first-time data-gap hint. */
   gapHintSeen?: boolean
-  /** Override run duration (used by Boss stars in Phase C). */
-  runSeconds?: number
-  /** Extra trap weights / modifiers (used by Star Map nodes in Phase C). */
-  trapRate?: number
-  spotWeight?: number
-  eclipseWeight?: number
-  flareWeight?: number
-  boss?: boolean
 }
 
 const WRONG_TEXT: Record<Exclude<Kind, 'planet'>, [string, string]> = {
@@ -140,6 +130,7 @@ export class Engine {
   private play: (s: Sound, d?: SoundDetail) => void
 
   constructor(curves: Curve[], cfg: RunConfig, onSound?: (s: Sound, d?: SoundDetail) => void) {
+    const mods = cfg.mods ?? {}
     this.seed = cfg.seed
     this.rng = makeRng(cfg.seed)
     this.hintRng = makeRng(cfg.seed ^ 0x9e3779b9) // separate stream: hints never change the curve
@@ -148,19 +139,19 @@ export class Engine {
     this.teach = cfg.teach
     this.practiceSeconds = cfg.teach ? PRACTICE_SECONDS : 0
     this.sector = cfg.sector
-    this.runSeconds = cfg.runSeconds ?? RUN_SECONDS
-    this.boss = !!cfg.boss
+    this.runSeconds = mods.runSeconds ?? RUN_SECONDS
+    this.boss = !!mods.boss
     this.gapHintSeen = !!cfg.gapHintSeen
     this.label = cfg.label ?? `SECTOR ${cfg.sector.id}`
     this.missions = cfg.missions ?? []
     this.lookAhead = cfg.lookAhead
     this.noiseMul = cfg.noiseMul * cfg.sector.noise
-    this.trapRate = cfg.trapRate ?? cfg.sector.trapRate
+    this.trapRate = mods.trapRate ?? cfg.sector.trapRate
     this.trapWeight = {
-      eclipse: 0.32 * (cfg.eclipseWeight ?? 1), spot: 0.22 * (cfg.spotWeight ?? 1), spike: 0.2,
-      flare: 0.16 * (cfg.flareWeight ?? 1), flat: 0.1,
+      eclipse: 0.32 * (mods.eclipseWeight ?? 1), spot: 0.22 * (mods.spotWeight ?? 1), spike: 0.2,
+      flare: 0.16 * (mods.flareWeight ?? 1), flat: 0.1,
     }
-    this.gapChance = cfg.teach ? 0 : (cfg.gapChance ?? DATA_GAP_CHANCE[cfg.sector.id - 1])
+    this.gapChance = cfg.teach ? 0 : (mods.gapChance ?? DATA_GAP_CHANCE[cfg.sector.id - 1])
     this.lives = this.maxLives = cfg.lives
     this.slowCharges = cfg.slowCharges
     this.slowSeconds = cfg.slowSeconds
@@ -175,7 +166,7 @@ export class Engine {
     this.flat = of('flat')
 
     // Deterministic periodic planet tracks (never in the very first teach run).
-    const trackCount = cfg.teach ? 0 : (cfg.rhythmPlanets ?? (cfg.sector.id >= 3 ? 2 : 1))
+    const trackCount = cfg.teach ? 0 : (mods.rhythmPlanets ?? (cfg.sector.id >= 3 ? 2 : 1))
     const trackRng = makeRng(cfg.seed ^ 0x72687974)
     const period = RHYTHM_PERIOD[0] + trackRng() * (RHYTHM_PERIOD[1] - RHYTHM_PERIOD[0])
     const first = 2.6 + trackRng() * 1.1
@@ -311,7 +302,7 @@ export class Engine {
     return {
       survived: this.over === 'complete', score: this.score, hits: this.hits, perfects: this.perfects, planetsSeen: this.planetsSeen,
       wrongTaps: this.wrongTaps, accuracy: this.accuracy, bestCombo: this.bestCombo, outsmarted: this.outsmarted, found: this.found,
-      livesLeft: this.lives, slowUsed: this.slowUsed, predicted: this.predicted, sawGap: this.sawGap, wrongKinds: { ...this.wrongKinds },
+      seconds: this.t, livesLeft: this.lives, slowUsed: this.slowUsed, predicted: this.predicted, sawGap: this.sawGap, wrongKinds: { ...this.wrongKinds },
     }
   }
 

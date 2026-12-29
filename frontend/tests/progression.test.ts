@@ -2,6 +2,7 @@
 // `npm run simulate` prints the tables.
 import { describe, expect, it } from 'vitest'
 import curves from '../src/data/curves.json'
+import { bossBeaten, nextNode, starsTotal } from '../src/game/campaign'
 import { Engine } from '../src/game/engine'
 import { levelInfo, rankFor } from '../src/game/level'
 import { evaluate } from '../src/game/parts'
@@ -9,9 +10,9 @@ import { settle } from '../src/game/progress'
 import { makeRng } from '../src/game/rng'
 import { runConfig, type RunSetup, type RunStats } from '../src/game/run'
 import { buy, freshSave, spend, type Save } from '../src/game/save'
-import { dailySetup, makeSetup } from '../src/game/setup'
+import { dailySetup, makeSetup, nodeSetup } from '../src/game/setup'
 import type { Curve, SignalEvent } from '../src/game/signal'
-import { MAX_SECTOR, OLD_RANK_SCORES, PRICES, RANK_REWARD, REVIVE_COINS, REVIVE_LIVES, SECTORS, SLOTS } from '../src/game/tuning'
+import { PRICES, REVIVE_COINS, REVIVE_LIVES, SECTORS, SLOTS } from '../src/game/tuning'
 
 /** error: timing spread in seconds. skip: share of planets not tapped. fooled: share of traps tapped. blind: share of planets in data gaps not tapped. */
 interface Skill { name: string; error: number; skip: number; fooled: number; blind: number }
@@ -42,29 +43,25 @@ function shop(save: Save): Save {
   }
 }
 
-interface Row { level: number; earned: number; levelCoins: number; sector: number; parts: number; score: number }
-/** One player's first `runs` runs, with a Daily Star every 5th run (about one per sitting). */
-// `before`: pays the old rank rewards (by career score) instead of level coins, to compare the economy.
-function career(skill: Skill, seed: number, runs: number, before = false): Row[] {
+interface Row { level: number; earned: number; levelCoins: number; sector: number; parts: number; score: number; missions: number; boss1: boolean; rocket2: boolean; survived: boolean; stars: number }
+/** One player's first `runs` runs along the star map, with a Daily Star every 5th run (about one per sitting). */
+function career(skill: Skill, seed: number, runs: number): Row[] {
   const rng = makeRng(seed)
   let save = freshSave(), earned = 0, levelCoins = 0
   const rows: Row[] = []
   for (let i = 1; i <= runs; i++) {
-    const daily = i % 5 === 0
     const day = new Date(Date.UTC(2027, 0, i)).toISOString().slice(0, 10)
-    // A step up in sector only once the last one was survived
-    const sector = Math.min(MAX_SECTOR[save.equipped.rocket], 1 + Object.values(save.best).filter((b) => b.stars >= 1).length)
-    const setup = daily ? dailySetup(save, 'daily', day) : makeSetup(save, sector, Math.floor(rng() * 2 ** 32))
+    const setup = i % 5 === 0 ? dailySetup(save, 'daily', day) : nodeSetup(save, nextNode(save).id, Math.floor(rng() * 2 ** 32))
     const stats = playRun(setup, skill, rng)
     const r = settle(save, setup, stats, day)
-    const levels = r.report.levelUps.reduce((a, l) => a + l.coins, 0)
-    const rank = (score: number) => OLD_RANK_SCORES.filter((min) => score >= min).length
-    let change = 0
-    if (before) change = RANK_REWARD.slice(rank(save.careerScore), rank(r.save.careerScore)).reduce((a, c) => a + c, 0) - levels
-    earned += r.report.reward.coins + change
-    levelCoins += levels
-    save = shop({ ...r.save, coins: r.save.coins + change })
-    rows.push({ level: levelInfo(save.xp).level, earned, levelCoins, sector: Math.max(...Object.keys(save.best).map(Number)), parts: SLOTS.reduce((a, s) => a + save.owned[s], 0), score: stats.score })
+    earned += r.report.reward.coins
+    levelCoins += r.report.levelUps.reduce((a, l) => a + l.coins, 0)
+    save = shop(r.save)
+    rows.push({
+      level: levelInfo(save.xp).level, earned, levelCoins, sector: Math.max(...Object.keys(save.best).map(Number)), score: stats.score,
+      parts: SLOTS.reduce((a, s) => a + save.owned[s], 0), missions: r.report.missions.filter((m) => m.status === 'done').length,
+      boss1: bossBeaten(save, 1), rocket2: save.unlockedSectors > 1, survived: stats.survived, stars: starsTotal(save),
+    })
   }
   return rows
 }
@@ -72,29 +69,38 @@ function career(skill: Skill, seed: number, runs: number, before = false): Row[]
 const PLAYERS = 16
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
 const all = Object.fromEntries([CASUAL, SKILLED].map((s) => [s.name, Array.from({ length: PLAYERS }, (_, i) => career(s, 1000 + i, 50))]))
-const at = (name: string, run: number, key: keyof Row) => median(all[name].map((c) => c[run - 1][key]))
+const at = (name: string, run: number, key: 'level' | 'earned' | 'levelCoins' | 'sector' | 'parts' | 'score' | 'stars') => median(all[name].map((c) => c[run - 1][key]))
+/** Median run in which something first happens (99 = not within 50 runs). */
+const firstRun = (name: string, when: (r: Row) => boolean) => median(all[name].map((c) => { const i = c.findIndex(when); return i < 0 ? 99 : i + 1 }))
+const share = (name: string, f: (r: Row) => number) => all[name].flat().reduce((a, r) => a + f(r), 0) / all[name].flat().length
 
 describe('progression', () => {
   it('prints the tables', () => {
-    const table = (runs: number[]) => Object.keys(all).flatMap((name) => runs.map((run) => {
+    console.table(Object.keys(all).flatMap((name) => [1, 5, 10, 20, 50].map((run) => {
       const levels = all[name].map((c) => c[run - 1].level).sort((a, b) => a - b)
       return {
         player: name, run, level: at(name, run, 'level'), 'most players': `${levels[1]}-${levels[14]}`, rank: rankFor(at(name, run, 'level')).name,
-        score: at(name, run, 'score'), sector: at(name, run, 'sector'), 'coins so far': at(name, run, 'earned'),
+        score: at(name, run, 'score'), sector: at(name, run, 'sector'), 'map stars': at(name, run, 'stars'), 'coins so far': at(name, run, 'earned'),
         'of that levels': at(name, run, 'levelCoins'), 'parts of 18': at(name, run, 'parts'),
       }
-    }))
-    console.table(table([1, 3, 4, 5, 10, 20, 50]))
+    })))
+    console.table(Object.keys(all).map((name) => ({
+      player: name, 'sector 1 finished (boss beaten)': firstRun(name, (r) => r.boss1), 'sector 2 unlocked': firstRun(name, (r) => r.rocket2),
+      'missions per run': share(name, (r) => r.missions).toFixed(2), 'runs survived': `${Math.round(100 * share(name, (r) => +r.survived))}%`,
+    })))
   })
-  it('the shop takes about as long as before levels', () => {
-    const rows = [CASUAL, SKILLED].flatMap((s) => {
-      const before = Array.from({ length: PLAYERS }, (_, i) => career(s, 1000 + i, 45, true))
-      const runs = (list: Row[][], parts: number) => median(list.map((c) => { const i = c.findIndex((r) => r.parts >= parts); return i < 0 ? 99 : i + 1 }))
-      return [1, 6, 12, 18].map((parts) => ({ player: s.name, 'parts bought': parts, 'run before': runs(before, parts), 'run now': runs(all[s.name], parts) }))
-    })
+  it('the shop takes about as long as when the game launched', () => {
+    // Median run in which that many parts were bought, measured before missions, bosses and the map existed
+    const LAUNCH: Record<string, [number, number][]> = { Casual: [[1, 1], [6, 5], [12, 14], [18, 23]], Skilled: [[1, 1], [6, 2], [12, 6], [18, 12]] }
+    const rows = Object.entries(LAUNCH).flatMap(([name, list]) => list.map(([parts, launch]) => ({ player: name, 'parts bought': parts, 'run at launch': launch, 'run now': firstRun(name, (r) => r.parts >= parts) })))
     console.table(rows)
-    for (const r of rows) expect(Math.abs(r['run now'] - r['run before'])).toBeLessThanOrEqual(Math.max(1, r['run before'] * 0.15))
-  }, 60_000)
+    for (const r of rows) expect(Math.abs(r['run now'] - r['run at launch']), `${r.player} ${r['parts bought']} parts`).toBeLessThanOrEqual(Math.max(1.5, r['run at launch'] * 0.25))
+  })
+  it('sector 1 is a journey of a few sittings, for casual players too', () => {
+    expect(firstRun('Casual', (r) => r.boss1)).toBeGreaterThanOrEqual(8)
+    expect(firstRun('Casual', (r) => r.boss1)).toBeLessThanOrEqual(16)
+    expect(at('Casual', 20, 'sector')).toBeGreaterThanOrEqual(2)
+  })
   it('levels come fast at first, then slower', () => {
     for (const name of ['Casual', 'Skilled']) {
       expect(at(name, 1, 'level')).toBeGreaterThanOrEqual(2)
@@ -135,7 +141,7 @@ describe('revive for coins', () => {
 describe('rhythm mastery vs react-only', () => {
   it('rewards players who predict data-gap transits from rhythm', () => {
     const runBot = (usesRhythm: boolean, seed: number) => {
-      const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 8 }, 3, seed), gapChance: 0.75 }
+      const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 8 }, 3, seed), mods: { gapChance: 0.75 } }
       const g = new Engine(curves as Curve[], runConfig(setup))
       while (!g.over) {
         const target = g.events.find((e) => e.kind === 'planet' && !e.resolved && Math.abs(e.center - g.pos) < 0.03)

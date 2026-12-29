@@ -1,4 +1,4 @@
-import { Antenna, BookOpen, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Rocket, Star, Sun, Telescope, Volume2, VolumeX, XCircle } from 'lucide-react'
+import { Antenna, BookOpen, Camera, Info, Check, CheckCircle2, Coins, Globe2, Lock, Map as MapIcon, Rocket, Sun, Telescope, Volume2, VolumeX, Wrench, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { sfx } from '../audio/sound'
 import { CreditsPanel } from '../components/Credits'
@@ -6,18 +6,24 @@ import { CommanderStrip } from '../components/CommanderStrip'
 import { DailyCard } from '../components/DailyCard'
 import { PLANETS } from '../game/album'
 import { Album } from './Album'
+import { StarMap } from './StarMap'
 import { Button, Panel } from '../components/kit'
 import { PaintPicker } from '../components/PaintPicker'
 import { ShipPreview } from '../components/ShipPreview'
 import { Sparkle } from '../components/Sparkle'
+import { chosenNode, type StarNode } from '../game/campaign'
 import { effectText, evaluate, partStats, price, SLOT_INFO } from '../game/parts'
 import { buy, equip, type Save } from '../game/save'
-import { MAX_SECTOR, SECTORS, SLOTS, TIERS, type Slot } from '../game/tuning'
+import { MAX_SECTOR, SLOTS, TIERS, type Slot } from '../game/tuning'
 
+type Tab = 'map' | 'shop'
+const TABS: { id: Tab; label: string; Icon: typeof Telescope }[] = [
+  { id: 'map', label: 'STAR MAP', Icon: MapIcon }, { id: 'shop', label: 'SHIP SHOP', Icon: Wrench },
+]
 const ICON: Record<Slot, typeof Telescope> = { telescope: Telescope, camera: Camera, solar: Sun, antenna: Antenna, rocket: Rocket, orbit: Globe2 }
 
 export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen, onToggleSound, onToggleShake }: {
-  save: Save; initialSlot?: Slot; onChange: (s: Save, persist?: boolean) => void; onLaunch: () => void; onDaily: () => void
+  save: Save; initialSlot?: Slot; onChange: (s: Save, persist?: boolean) => void; onLaunch: (node: string) => void; onDaily: () => void
   onSeen: (kois: string[]) => void; onToggleSound: () => void; onToggleShake: () => void
 }) {
   const [album, setAlbum] = useState(false)
@@ -27,9 +33,10 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
   const [credits, setCredits] = useState(false)
   const [burst, setBurst] = useState(0)
   const ev = evaluate(save.equipped)
-  const reach = MAX_SECTOR[save.equipped.rocket]
-  const sectorOk = save.sector <= reach
-  const reason = ev.reason ?? (sectorOk ? null : `Sector ${save.sector} needs the ${SLOT_INFO.rocket.tiers[MAX_SECTOR.findIndex((m) => m >= save.sector)]} equipped.`)
+  const node = chosenNode(save)
+  const sectorOk = node.sector <= MAX_SECTOR[save.equipped.rocket]
+  const [tab, setTab] = useState<Tab>(initialSlot || hint ? 'shop' : 'map')
+  const reason = ev.reason ?? (sectorOk ? null : `Sector ${node.sector} needs the ${SLOT_INFO.rocket.tiers[MAX_SECTOR.findIndex((m) => m >= node.sector)]} equipped.`)
   const info = SLOT_INFO[slot]
   const cards = Object.keys(save.album).length
   const unseen = Object.values(save.album).filter((c) => !c.seen).length
@@ -47,11 +54,11 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
   }
   const doEquip = (s: Slot, tier: number) => { sfx.select(); setFlash(null); onChange(equip(save, s, tier), true) }
   const pickPaint = (paint: string) => onChange({ ...save, paint }, true)
-  const pickSector = (id: number) => { sfx.click(); onChange({ ...save, sector: id }, true) }
+  const pickNode = (n: StarNode) => onChange({ ...save, selectedNode: n.id, sector: n.sector }, true)
 
   const launchButton = (
-    <Button className={`w-full !py-4 text-lg ${reason ? '' : 'next-action'}`} disabled={!!reason} onClick={onLaunch}>
-      <Rocket className="h-5 w-5" /> LAUNCH · SECTOR {save.sector}
+    <Button className={`w-full !py-4 text-lg ${reason ? '' : 'next-action'}`} disabled={!!reason} onClick={() => onLaunch(node.id)}>
+      <Rocket className="h-5 w-5 shrink-0" /> <span className="truncate">LAUNCH · {node.name.toUpperCase()}</span>
     </Button>
   )
 
@@ -99,8 +106,18 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
         </div>
       )}
 
+      <nav className="mb-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-space-900/70 p-1.5" role="tablist" aria-label="Hangar">
+        {TABS.map(({ id, label, Icon }) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => { sfx.click(); setTab(id) }}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl font-display text-xs font-bold tracking-wide transition sm:text-sm ${tab === id ? 'bg-cyan-400/20 text-white ring-1 ring-cyan-400' : 'text-slate-400 hover:text-slate-200'}`}>
+            <Icon className="h-4 w-4 shrink-0" />{label}
+          </button>
+        ))}
+      </nav>
+
       <div className="grid gap-4 lg:grid-cols-[1fr_360px] [&>*]:min-w-0">
-        <div>
+        {tab === 'map' && <StarMap key={node.sector} save={save} selected={node} onSelect={pickNode} />}
+        <div className={tab === 'shop' ? '' : 'hidden'}>
           {/* Spacecraft + checks (phones: compact, on top) */}
           <Panel className="mb-3 p-3 lg:hidden">
             <div className="grid grid-cols-[130px_1fr] items-center gap-3 [@media(max-height:500px)]:grid-cols-1">
@@ -109,8 +126,6 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
             </div>
             <PaintPicker save={save} onPick={pickPaint} />
           </Panel>
-
-          <SectorPicker save={save} reach={reach} onPick={pickSector} />
 
           {/* Slot tabs */}
           <div className="mb-3 grid grid-cols-6 gap-1.5" role="tablist" aria-label="Spacecraft parts">
@@ -188,7 +203,6 @@ export function Hangar({ save, initialSlot, onChange, onLaunch, onDaily, onSeen,
           </Panel>
           <div className="mt-4">{launchButton}</div>
           {reason && <p className="mt-2 text-center text-sm text-rose-300">{reason}</p>}
-          <BestLine save={save} />
         </div>
       </div>
 
@@ -216,39 +230,4 @@ function Checks({ ev }: { ev: ReturnType<typeof evaluate> }) {
       ))}
     </ul>
   )
-}
-
-function SectorPicker({ save, reach, onPick }: { save: Save; reach: number; onPick: (id: number) => void }) {
-  return (
-    <div className="mb-3">
-      <div className="hud-label mb-1.5">Sector</div>
-      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Sector">
-        {SECTORS.map((sec) => {
-          const locked = sec.id > save.unlockedSectors
-          const on = save.sector === sec.id
-          const stars = save.best[sec.id]?.stars ?? 0
-          return (
-            <button key={sec.id} role="radio" aria-checked={on} disabled={locked} onClick={() => onPick(sec.id)}
-              title={locked ? `Locked: needs ${SLOT_INFO.rocket.tiers[MAX_SECTOR.findIndex((m) => m >= sec.id)]}` : `${sec.name} · coins x${sec.coinMul}`}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-xl text-center transition ${on ? 'bg-cyan-400/20 ring-2 ring-cyan-400' : 'bg-space-800/60'} ${locked ? 'opacity-45' : ''} ${!locked && sec.id > reach ? 'ring-1 ring-rose-400/60' : ''}`}>
-              <span className="flex items-center gap-1 font-display text-base font-bold text-white">{locked && <Lock className="h-3.5 w-3.5" />}{sec.id}</span>
-              <span className="flex" aria-label={`${stars} stars`}>
-                {[0, 1, 2].map((i) => <Star key={i} className={`h-3 w-3 ${i < stars ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`} />)}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-      <p className="mt-1 text-xs text-slate-400">
-        {SECTORS[save.sector - 1].name}{save.sector > 1 ? `: faster, more traps, coins x${SECTORS[save.sector - 1].coinMul}` : ': the easy field'}
-        {save.unlockedSectors < 5 && ` · Rocket upgrades unlock more sectors`}
-      </p>
-    </div>
-  )
-}
-
-function BestLine({ save }: { save: Save }) {
-  const b = save.best[save.sector]
-  if (!b) return null
-  return <p className="mt-3 text-center text-xs text-slate-400">Best in sector {save.sector}: {b.score.toLocaleString()}</p>
 }

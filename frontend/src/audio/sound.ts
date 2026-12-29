@@ -36,7 +36,8 @@ function noiseSource(a: AudioContext) {
 }
 
 function ac(): AudioContext | null {
-  if (!audible()) return null
+  // Before the first tap browsers block audio anyway, and complain in the console if a context is made
+  if (!audible() || (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive)) return null
   try {
     if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
     if (!master) { master = ctx.createGain(); master.connect(ctx.destination); noiseSource(ctx) } // builds the noise now, not mid-run
@@ -144,6 +145,10 @@ export const sfx = {
   mission: () => { tone(659, 0.09, 'sine', 0.055); tone(988, 0.16, 'triangle', 0.045, 0.06) },
   /** Harmonic sparkle when predicting a hidden transit inside a data gap. */
   predict: () => [587, 880, 1175].forEach((f, i) => tone(f, 0.18, 'sine', 0.05, i * 0.04)),
+  /** A new star opens on the map. */
+  unlock: () => { tone(784, 0.12, 'sine', 0.05); tone(1175, 0.3, 'triangle', 0.05, 0.1) },
+  /** Boss intro: a low swell with a warning horn on top. */
+  boss: () => { tone(55, 1.4, 'sawtooth', 0.05, 0, 110); tone(220, 0.5, 'triangle', 0.06, 0.5); tone(233, 0.7, 'triangle', 0.06, 0.95) },
   success: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.06, i * 0.09)),
   failure: () => [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.06, i * 0.12)),
 }

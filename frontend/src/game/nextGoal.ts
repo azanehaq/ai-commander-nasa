@@ -1,10 +1,11 @@
 // Honest near-miss feedback and single highlighted "next goal" CTA for the Results screen.
 import { PLANETS } from './album'
+import { chosenNode, NODE_BY_ID, nodeStars } from './campaign'
 import { playedToday } from './daily'
 import { evaluate, SLOT_INFO, price } from './parts'
 import type { RunReport } from './progress'
 import type { Save } from './save'
-import { ALBUM_MILESTONES, SLOTS, STAR_ACCURACY, STAR_COMBO, type Slot } from './tuning'
+import { ALBUM_MILESTONES, NODE_CLEAR_SECONDS, NODE_MODS, SLOTS, RUN_SECONDS, BOSS_SECONDS, STAR_ACCURACY, STAR_COMBO, type Slot } from './tuning'
 
 export interface NearMiss {
   text: string
@@ -15,7 +16,7 @@ export interface NextGoal {
   title: string
   detail: string
   actionLabel: string
-  kind: 'upgrade' | 'daily' | 'replay'
+  kind: 'upgrade' | 'daily' | 'node' | 'replay'
   slot?: Slot
 }
 
@@ -24,7 +25,13 @@ export function computeNearMisses(report: RunReport, save: Save): NearMiss[] {
   const out: NearMiss[] = []
   const { stats, reward } = report
 
-  // 1. Score just short of sector best
+  // 0. Out of lives close to the end
+  const node = report.node ? NODE_BY_ID.get(report.node) : undefined
+  const first = !!node && !node.boss && (stats.seconds ?? 0) < NODE_CLEAR_SECONDS
+  const left = Math.ceil((first ? NODE_CLEAR_SECONDS : node?.boss ? BOSS_SECONDS : RUN_SECONDS) - (stats.seconds ?? 0))
+  if (!stats.survived && stats.seconds && left > 0 && left <= 15) out.push({ text: `Only ${left} second${left === 1 ? '' : 's'} from ${first ? 'the first star' : 'the end'}!`, tone: 'amber' })
+
+  // 1. Score just short of the best on this star
   if (report.mode === 'normal' && !report.isBest && report.prevBestScore > 0) {
     const gap = report.prevBestScore - stats.score
     if (gap > 0 && gap <= Math.max(500, report.prevBestScore * 0.2)) {
@@ -48,11 +55,11 @@ export function computeNearMisses(report: RunReport, save: Save): NearMiss[] {
   }
 
   // 3. Star threshold narrowly missed
-  if (!reward.starsWhy[1] && stats.planetsSeen >= 5) {
+  if (!reward.starsWhy[1] && stats.planetsSeen >= 5 && (stats.survived || !node)) {
     const pct = Math.round(stats.accuracy * 100)
     const need = Math.round(STAR_ACCURACY * 100) - pct
     if (need > 0 && need <= 10) out.push({ text: `Only ${need}% accuracy from the 2nd star!`, tone: 'amber' })
-  } else if (!reward.starsWhy[2]) {
+  } else if (!node && !reward.starsWhy[2]) {
     const need = STAR_COMBO - stats.bestCombo
     if (need > 0 && need <= 3) out.push({ text: `Only ${need} more in a row for the Combo ${STAR_COMBO} star!`, tone: 'amber' })
   }
@@ -113,7 +120,19 @@ export function computeNextGoal(report: RunReport, save: Save): NextGoal {
     }
   }
 
-  // Priority 4: Almost able to afford next upgrade
+  // Priority 4: The next star on the map
+  const node = chosenNode(save)
+  if (nodeStars(save, node.id) === 0) {
+    const retry = node.id === report.node
+    return {
+      title: `${retry ? 'Try again' : 'Next star'}: ${node.name}`,
+      detail: `${node.id} · ${NODE_MODS[node.mod].name}. ${NODE_MODS[node.mod].hint}`,
+      actionLabel: retry ? 'TRY AGAIN' : 'NEXT STAR',
+      kind: 'node',
+    }
+  }
+
+  // Priority 5: Almost able to afford next upgrade
   const nextUp = SLOTS
     .map((slot) => ({ slot, tier: save.owned[slot] + 1, cost: price(slot, save.owned[slot] + 1) }))
     .filter((o) => o.cost !== undefined)

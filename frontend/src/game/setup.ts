@@ -1,5 +1,6 @@
 // Builds the setup of a run (seed, sector, planets) from the save.
 import { pickRoster } from './album'
+import { NODE_BY_ID, nodeMods, nodeStars, type StarNode } from './campaign'
 import { daySeed, today } from './daily'
 import { forecast } from './forecast'
 import { bonusSlow, levelInfo } from './level'
@@ -11,7 +12,7 @@ import { DAILY_SECTOR, FIRST_ROSTER, LIVES, ROSTER_SIZE } from './tuning'
 
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0
 
-export function makeSetup(save: Save, sector = save.sector, seed = newSeed()): RunSetup {
+export function makeSetup(save: Save, sector = save.sector, seed = newSeed(), node?: StarNode): RunSetup {
   const first = !save.firstRunDone
   const s = first ? 1 : sector
   const aiHints = save.runs >= 1 // AI Scientist joins from the 2nd run
@@ -21,7 +22,15 @@ export function makeSetup(save: Save, sector = save.sector, seed = newSeed()): R
     loadout: { ...save.equipped }, sector: s, teach: first, aiHints,
     launch: null, seed, mode: 'normal', roster, bonusSlow: bonusSlow(levelInfo(save.xp).level),
     gapHintSeen: save.gapHintSeen,
+    ...(node && { node: node.id, label: node.boss ? `BOSS ${node.id}` : `STAR ${node.id}` }),
+    ...(node && !first && { mods: nodeMods(node) }),
   })
+}
+
+/** A run at a star of the map. The same sky until it is cleared, so it can be learned; a new one on every replay after that. */
+export function nodeSetup(save: Save, id: string, seed = newSeed()): RunSetup {
+  const node = NODE_BY_ID.get(id)!
+  return makeSetup(save, node.sector, nodeStars(save, id) || !save.firstRunDone ? seed : node.seed, node)
 }
 
 /** Rolls the run's missions from what its sky really contains. */

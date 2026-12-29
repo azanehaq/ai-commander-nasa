@@ -5,11 +5,13 @@ import { sfx, unlockAudio } from '../audio/sound'
 import { Panel } from '../components/kit'
 import { Rocket } from '../components/RocketArt'
 import { ShipPreview } from '../components/ShipPreview'
+import { NODE_BY_ID } from '../game/campaign'
 import type { RunMission } from '../game/missions'
 import type { Loadout } from '../game/parts'
 import { makeRng } from '../game/rng'
 import type { LaunchMod } from '../game/run'
-import { LAUNCH_EVENT_CHANCE, LAUNCH_EVENT_WINDOW, SHIELD_BONUS_COINS } from '../game/tuning'
+import { MOD_ICON } from './StarMap'
+import { LAUNCH_EVENT_CHANCE, LAUNCH_EVENT_WINDOW, NODE_MODS, SHIELD_BONUS_COINS } from '../game/tuning'
 
 // Phases of the old seeded launch simulation, shortened. About 6.5 s in total.
 const PHASES = ['Liftoff!', 'Reaching orbit…', 'Opening the telescope…', 'Unfolding solar panels…', 'Calling home…', 'Ready to observe!']
@@ -23,10 +25,11 @@ const EVENTS = {
   debris: { title: 'Space debris!', action: 'TAP TO DODGE', win: `Dodged! +${SHIELD_BONUS_COINS} coins`, lose: 'Debris hit: -1 slow-mo charge' },
 } as const
 
-export function LaunchSeq({ loadout, paint, seed, allowEvent, short, missions, onDone }: {
+export function LaunchSeq({ loadout, paint, seed, allowEvent, short, missions, node, onDone }: {
   loadout: Loadout; paint: string; seed: number; allowEvent: boolean
   short: boolean // countdown and liftoff only: new players must be in the game quickly (CrazyGames requirement)
   missions?: RunMission[]
+  node?: string // star map id, to introduce the star
   onDone: (mod: LaunchMod) => void
 }) {
   const reduce = useReducedMotion()
@@ -77,13 +80,24 @@ export function LaunchSeq({ loadout, paint, seed, allowEvent, short, missions, o
   })
 
   const inSpace = step >= 2
+  const star = node ? NODE_BY_ID.get(node) : undefined
+  const StarIcon = star && MOD_ICON[star.mod]
+  useEffect(() => { if (star?.boss) sfx.boss() }, [star])
   const ev = plan ? EVENTS[plan.kind] : null
   return (
     <main className="safe-x fixed inset-0 flex flex-col items-center justify-center gap-2.5 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))] pt-[var(--safe-area-inset-top,env(safe-area-inset-top))]"
       onPointerDown={(e) => { if (e.isPrimary) onTap() }}>
       <motion.div className="w-full max-w-2xl" animate={step === 0 && !reduce ? { x: [0, -6, 6, -5, 5, -3, 3, 0], y: [0, 2, -2, 2, -1, 1, 0, 0] } : { x: 0, y: 0 }}
         transition={{ duration: 0.6 }}>
-      <Panel className="relative h-[min(400px,62svh)] w-full overflow-hidden select-none">
+      {star && StarIcon && (
+        <div className={`mb-2 flex items-center gap-2.5 rounded-xl border px-3 py-1.5 ${star.boss ? 'border-rose-400/60 bg-rose-500/20' : 'border-cyan-300/20 bg-space-900/80'}`}>
+          <StarIcon className={`h-5 w-5 shrink-0 ${star.boss ? 'text-rose-300' : 'text-cyan-300'}`} />
+          <div className="min-w-0 flex-1 truncate font-display text-sm font-bold text-white">{star.boss ? `BOSS: ${star.name}` : star.name}</div>
+          <div className="hidden truncate text-xs text-slate-300 sm:block">{NODE_MODS[star.mod].hint}</div>
+          <div className="shrink-0 text-xs font-semibold text-cyan-200">{NODE_MODS[star.mod].name}</div>
+        </div>
+      )}
+      <Panel className="relative h-[min(400px,54svh)] w-full overflow-hidden select-none">
         <motion.div className="absolute inset-0" animate={{ background: inSpace ? 'linear-gradient(#03050d,#070b1a)' : 'linear-gradient(#0b1a3a,#1e3a8a 70%,#7c2d12)' }} transition={{ duration: 1.2 }} />
         <AnimatePresence mode="wait">
           {!inSpace ? (

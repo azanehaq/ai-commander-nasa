@@ -5,8 +5,8 @@ import type { Loadout } from './parts'
 import type { Kind } from './signal'
 import {
   AI_OUTSMART_COINS, COIN_MUL, COINS_FIRST_RUN, COINS_PER_PERFECT, COINS_PER_PLANET, COINS_PER_STAR, COINS_SURVIVED,
-  LIVES, LOOK_AHEAD, NOISE_MUL, SECTORS, SHIELD_BONUS_COINS, SLOW_CHARGES, SLOW_SECONDS, STAR_ACCURACY, STAR_COMBO,
-  STORM_PENALTY,
+  LIVES, LOOK_AHEAD, MISSIONS_PER_RUN, NODE_CLEAR_SECONDS, NODE_STAR_ACCURACY, NOISE_MUL, SECTORS, SHIELD_BONUS_COINS, SLOW_CHARGES, SLOW_SECONDS, STAR_ACCURACY, STAR_COMBO,
+  STORM_PENALTY, type RunMods,
 } from './tuning'
 
 /** Outcome of the optional launch quick event. */
@@ -20,14 +20,8 @@ export interface RunSetup {
   bonusSlow: number // extra slow-motion charges from the commander level
   missions?: RunMission[]
   gapHintSeen?: boolean
-  rhythmPlanets?: 0 | 1 | 2
-  gapChance?: number
-  runSeconds?: number
-  trapRate?: number
-  spotWeight?: number
-  eclipseWeight?: number
-  flareWeight?: number
-  boss?: boolean
+  node?: string // star map id; missing for Daily Star runs
+  mods?: RunMods
   label?: string
 }
 
@@ -39,7 +33,7 @@ export function runConfig(s: RunSetup): RunConfig {
     teach: s.teach,
     sector: SECTORS[s.sector - 1],
     lookAhead: LOOK_AHEAD[l.telescope],
-    noiseMul: NOISE_MUL[l.camera],
+    noiseMul: NOISE_MUL[l.camera] * (s.mods?.noise ?? 1),
     lives: LIVES[l.solar] + (bonus && s.launch?.kind === 'storm' ? 1 : 0),
     slowCharges: Math.max(0, SLOW_CHARGES[l.orbit] + s.bonusSlow - (s.launch?.kind === 'debris' && !bonus ? 1 : 0)),
     slowSeconds: SLOW_SECONDS[l.orbit],
@@ -48,28 +42,28 @@ export function runConfig(s: RunSetup): RunConfig {
     label: s.label ?? (s.mode === 'normal' ? undefined : s.mode === 'daily' ? 'DAILY STAR' : 'DAILY STAR · PRACTICE'),
     missions: s.missions,
     gapHintSeen: s.gapHintSeen,
-    rhythmPlanets: s.rhythmPlanets,
-    gapChance: s.gapChance,
-    runSeconds: s.runSeconds,
-    trapRate: s.trapRate,
-    spotWeight: s.spotWeight,
-    eclipseWeight: s.eclipseWeight,
-    flareWeight: s.flareWeight,
-    boss: s.boss,
+    mods: s.mods,
   }
 }
 
 export interface RunStats {
   survived: boolean; score: number; hits: number; perfects: number; planetsSeen: number; wrongTaps: number
   accuracy: number; bestCombo: number; outsmarted: number; found: string[]
-  livesLeft?: number; slowUsed?: number; predicted?: number; sawGap?: boolean; wrongKinds?: Partial<Record<Kind | 'none', number>>
+  seconds?: number; livesLeft?: number; slowUsed?: number; predicted?: number; sawGap?: boolean; wrongKinds?: Partial<Record<Kind | 'none', number>>
 }
 
 export interface CoinLine { label: string; coins: number }
 export interface Reward { stars: number; starsWhy: [boolean, boolean, boolean]; coins: number; lines: CoinLine[] }
 
-export function reward(r: RunStats, setup: RunSetup, firstRun: boolean): Reward {
-  const why: [boolean, boolean, boolean] = [r.survived, r.planetsSeen > 0 && r.accuracy >= STAR_ACCURACY, r.bestCombo >= STAR_COMBO]
+/** The three stars. On the star map: last a minute (a boss: survive); survive with 2 missions or good accuracy; survive with every mission. */
+function starsWhy(r: RunStats, setup: RunSetup, missionsDone: number): [boolean, boolean, boolean] {
+  const accurate = r.planetsSeen > 0 && r.accuracy >= NODE_STAR_ACCURACY
+  if (setup.node) return [r.survived || (!setup.mods?.boss && (r.seconds ?? 0) >= NODE_CLEAR_SECONDS), r.survived && (missionsDone >= 2 || accurate), r.survived && missionsDone >= MISSIONS_PER_RUN]
+  return [r.survived, r.planetsSeen > 0 && r.accuracy >= STAR_ACCURACY, r.bestCombo >= STAR_COMBO]
+}
+
+export function reward(r: RunStats, setup: RunSetup, firstRun: boolean, missionsDone = 0): Reward {
+  const why = starsWhy(r, setup, missionsDone)
   const stars = why.filter(Boolean).length
   const sector = SECTORS[setup.sector - 1]
   const antenna = COIN_MUL[setup.loadout.antenna]

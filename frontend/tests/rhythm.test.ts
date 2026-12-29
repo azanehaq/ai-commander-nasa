@@ -8,7 +8,7 @@ import type { Curve, DataGap, SignalEvent } from '../src/game/signal'
 import { PREDICT_BONUS_POINTS, RHYTHM_REVEAL_TRANSITS } from '../src/game/tuning'
 
 function collectRun(sector: number, seed: number, gapChance?: number, rhythmPlanets?: 0 | 1 | 2) {
-  const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 5 }, sector, seed), gapChance, rhythmPlanets }
+  const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 5 }, sector, seed), mods: { gapChance, rhythmPlanets } }
   const g = new Engine(curves as Curve[], runConfig(setup))
   const events = new Set<SignalEvent>()
   const gaps = new Set<DataGap>()
@@ -73,7 +73,7 @@ describe('transit rhythm & data gaps fairness', () => {
   })
 
   it('awards PREDICTED! bonus points and increments predicted on gap hits', () => {
-    const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 5 }, 3, 777), gapChance: 1 }
+    const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 5 }, 3, 777), mods: { gapChance: 1 } }
     const sounds: string[] = []
     const g = new Engine(curves as Curve[], runConfig(setup), (s) => sounds.push(s))
     let scoreBeforeGap = 0
@@ -91,7 +91,7 @@ describe('transit rhythm & data gaps fairness', () => {
   })
 
   it('costs no life to miss a planet inside a data gap or to tap it at the wrong time', () => {
-    const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 5 }, 3, 888), gapChance: 1 }
+    const setup = { ...makeSetup({ ...freshSave(), firstRunDone: true, runs: 5 }, 3, 888), mods: { gapChance: 1 } }
     for (const tapInGap of [false, true]) {
       const g = new Engine(curves as Curve[], runConfig(setup))
       let taps = 0

@@ -1,8 +1,10 @@
 // Commander level: XP from runs, the level curve, ranks and what each level gives. Numbers live in tuning.ts.
+import { bossBeaten } from './campaign'
 import type { RunMode, RunStats } from './run'
+import type { Save } from './save'
 import {
   levelCoins, MAX_LEVEL, PAINTS, RANK_REWARD, RANKS, SLOW_BONUS_LEVELS, XP_DAILY, XP_PER_PLANET, XP_PER_STAR,
-  XP_RUN, xpToNext,
+  XP_RUN, xpToNext, type Paint,
 } from './tuning'
 
 /** Total XP at which each level starts (index = level). */
@@ -39,6 +41,8 @@ export function levelReward(level: number): LevelReward {
   const rank = RANKS.findIndex((r) => r.minLevel === level)
   return { level, coins: levelCoins(level) + (rank > 0 ? RANK_REWARD[rank] : 0), rank: rank > 0 ? RANKS[rank].name : null, unlock: unlockAt(level) }
 }
+export const paintUnlocked = (p: Paint, save: Pick<Save, 'xp' | 'nodes'>) =>
+  p.boss ? bossBeaten(save, p.boss) : levelInfo(save.xp).level >= (p.level ?? 1)
 /** The next level after `level` that unlocks something besides coins. */
 export function nextUnlock(level: number): LevelReward | null {
   for (let l = level + 1; l <= MAX_LEVEL; l++) if (unlockAt(l)) return levelReward(l)

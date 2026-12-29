@@ -1,13 +1,14 @@
 // The one save object. Versioned so it can be migrated. Stored in the CrazyGames data module when there is one.
 import { cloudStore } from '../platform/crazygames'
 import { STARTER, type Loadout } from './parts'
-import { levelInfo, xpForLevel } from './level'
+import { NODE_BY_ID, NODES } from './campaign'
+import { levelInfo, paintUnlocked, xpForLevel } from './level'
 import { cleanName } from './name'
 import { MAX_SECTOR, OLD_RANK_SCORES, PAINTS, PRICES, RANKS, SLOTS, XP_RUN, type Slot } from './tuning'
 
 const SAVE_KEY = 'ai-commander-planet-hunter'
 const MOVED_KEY = `${SAVE_KEY}:moved` // set once the localStorage save was copied to the data module
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 /** One album card. `at`: UTC day it was found. `seen`: opened in the album since it was found. */
 export interface CardState { at: string; seen: boolean; dupes: number }
@@ -43,6 +44,9 @@ export interface Save {
   // ---- added in version 5 ----
   gapHintSeen: boolean
   predictedTotal: number
+  // ---- added in version 6 ----
+  nodes: Record<string, SectorBest> // star map: best score and stars per star
+  selectedNode: string | null // picked on the map; null = the next one
 }
 
 export function freshSave(): Save {
@@ -54,6 +58,7 @@ export function freshSave(): Save {
     xp: 0, levelRewarded: 1, name: null, nameAsked: false, paint: PAINTS[0].id,
     missionsCompleted: 0,
     gapHintSeen: false, predictedTotal: 0,
+    nodes: {}, selectedNode: null,
   }
 }
 
@@ -63,6 +68,7 @@ function migrate(raw: unknown): Save {
   if (!raw || typeof raw !== 'object') return s
   const r = raw as Partial<Save>
   // v1->v2: album/milestones/daily. v2->v3: levels/name/paint. v3->v4: missionsCompleted. v4->v5: gapHintSeen/predictedTotal.
+  // v5->v6: star map; a sector already survived counts as cleared up to its boss.
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
   const tier = (v: unknown) => Math.max(0, Math.min(3, Math.floor(num(v, 0))))
   for (const slot of SLOTS) {
@@ -79,6 +85,17 @@ function migrate(raw: unknown): Save {
   s.hangarHintSeen = !!r.hangarHintSeen
   s.settings = { sound: r.settings?.sound !== false, shake: r.settings?.shake !== false }
   const v = num(r.version, 1)
+  if (v >= 6) {
+    for (const [id, n] of Object.entries(r.nodes ?? {})) {
+      if (NODE_BY_ID.has(id) && n) s.nodes[id] = { score: Math.max(0, num(n.score, 0)), stars: Math.max(0, Math.min(3, Math.floor(num(n.stars, 0)))) }
+    }
+    s.selectedNode = r.selectedNode && NODE_BY_ID.has(r.selectedNode) ? r.selectedNode : null
+  } else {
+    for (const n of NODES) {
+      const best = s.best[n.sector]
+      if (!n.boss && best?.stars >= 1) s.nodes[n.id] = n.index === 1 ? { ...best } : { score: 0, stars: 1 }
+    }
+  }
   if (v >= 2) {
     const album = typeof r.album === 'object' && r.album ? r.album : {}
     for (const [koi, c] of Object.entries(album)) {
@@ -98,7 +115,7 @@ function migrate(raw: unknown): Save {
     s.name = typeof r.name === 'string' ? cleanName(r.name) : null
     s.nameAsked = !!r.nameAsked
     const paint = PAINTS.find((p) => p.id === r.paint)
-    if (paint && levelInfo(s.xp).level >= paint.level) s.paint = paint.id
+    if (paint && paintUnlocked(paint, s)) s.paint = paint.id
   } else {
     // Older players start at the level their career is worth, never below the rank they already had. Those levels count
     // as rewarded: their ranks were paid when they were earned.

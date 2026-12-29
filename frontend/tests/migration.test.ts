@@ -1,5 +1,6 @@
 // No player may ever lose progress: a save of every old version must load with everything it had.
 import { describe, expect, it } from 'vitest'
+import { bossBeaten, nextNode, NODE_BY_ID, nodeUnlocked } from '../src/game/campaign'
 import { levelInfo } from '../src/game/level'
 import { freshSave, loadSave, SAVE_VERSION } from '../src/game/save'
 
@@ -20,8 +21,9 @@ const v2 = {
 const v3 = { ...v2, version: 3, xp: 1530, levelRewarded: 9, name: 'Vega', nameAsked: true, paint: 'crimson' }
 const v4 = { ...v3, version: 4, missionsCompleted: 14 }
 const v5 = { ...v4, version: 5, gapHintSeen: true, predictedTotal: 17 }
+const v6 = { ...v5, version: 6, nodes: { '1-1': { score: 5200, stars: 3 }, '1-2': { score: 900, stars: 1 }, '2-1': { score: 0, stars: 0 } }, selectedNode: '1-2' }
 /** Real saves of every version so far. Add one here with every version bump. */
-export const OLD_SAVES: Record<string, unknown>[] = [v1, v2, v3, v4, v5]
+export const OLD_SAVES: Record<string, unknown>[] = [v1, v2, v3, v4, v5, v6]
 
 describe('save migration', () => {
   it('has a sample of every version', () => { expect(OLD_SAVES.map((s) => s.version)).toEqual(Array.from({ length: SAVE_VERSION }, (_, i) => i + 1)) })
@@ -36,6 +38,22 @@ describe('save migration', () => {
       expect(load(s)).toEqual(s) // stable once migrated
     })
   }
+  it('puts players of the old sectors on the star map with the boss ready', () => {
+    for (const old of [v1, v2, v3, v4, v5]) {
+      const s = load(old)
+      expect(s.nodes['1-1']).toEqual({ score: 5200, stars: 3 })
+      expect(s.nodes['2-1']).toEqual({ score: 3100, stars: 1 })
+      for (const sector of [1, 2]) {
+        expect(nodeUnlocked(s, NODE_BY_ID.get(`${sector}-7`)!)).toBe(true)
+        expect(bossBeaten(s, sector)).toBe(false)
+      }
+      expect(nextNode(s).id).toBe('1-7')
+    }
+    // An unlocked sector that was never survived starts at its first star
+    const fresh = load({ ...v5, best: { 1: { score: 10, stars: 0 } } })
+    expect(fresh.nodes).toEqual({})
+    expect([nodeUnlocked(fresh, NODE_BY_ID.get('1-1')!), nodeUnlocked(fresh, NODE_BY_ID.get('2-1')!), nodeUnlocked(fresh, NODE_BY_ID.get('1-2')!)]).toEqual([true, true, false])
+  })
   it('never lowers a level that was already reached (the XP curve is part of the save format)', () => {
     // Changing xpToNext moves these borders and would take levels from players: migrate their XP first.
     expect([40, 160, 305, 1530, 9000].map((xp) => levelInfo(xp).level)).toEqual([2, 3, 4, 9, 21])

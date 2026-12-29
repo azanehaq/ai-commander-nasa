@@ -331,6 +331,14 @@ export function draw(ctx: Ctx, w: number, h: number, g: Engine, opts: DrawOpts) 
     ctx.globalAlpha = 1
   }
 
+  // Boss intro, over before the first dip arrives
+  if (g.boss && g.t < 1.9) {
+    ctx.globalAlpha = Math.min(1, g.t * 4, (1.9 - g.t) * 4)
+    text(ctx, 'BOSS STAR', (x0 + w) / 2, base + H * 1.1 + fs * 1.6, fs * 1.8, '#fb7185', 'center', 800)
+    text(ctx, 'two planets, many gaps', (x0 + w) / 2, base + H * 1.1 + fs * 3.2, fs * 0.9, '#fecdd3', 'center')
+    ctx.globalAlpha = 1
+  }
+
   // Feedback text
   const p = g.popup
   if (p && g.t - p.at < 1.1) {
